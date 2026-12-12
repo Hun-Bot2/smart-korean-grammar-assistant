@@ -106,6 +106,12 @@
           "order": 21,
           "description": "문제가 있는 부분에 분류별 옅은 배경색을 칠합니다 (맞춤법 주황, 띄어쓰기 하늘, 어휘 분홍, 기타 회색)."
         },
+        "bkga.inlineSuggestions": {
+          "type": "boolean",
+          "default": true,
+          "order": 22,
+          "description": "커서가 있는 줄의 문제 옆에 수정 제안을 흐린 글씨로 보여 줍니다 (예: 되요 → 돼요). 마우스를 올리지 않아도 됩니다."
+        },
         "bkga.includePaths": {
           "type": "array",
           "items": {
@@ -338,6 +344,31 @@
         "category": "BKGA"
       },
       {
+        "command": "bkga.fixAtCursor",
+        "title": "커서 위치 수정하고 다음으로",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.nextIssue",
+        "title": "다음 문제로 이동",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.previousIssue",
+        "title": "이전 문제로 이동",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.ignoreAtCursor",
+        "title": "커서 위치 단어 무시",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.addWordAtCursor",
+        "title": "커서 위치 단어(또는 선택)를 사용자 사전에 추가",
+        "category": "BKGA"
+      },
+      {
         "command": "bkga.toggleEnabled",
         "title": "켜기/끄기",
         "category": "BKGA"
@@ -428,6 +459,36 @@
         "key": "ctrl+k g d",
         "mac": "cmd+k g d",
         "when": "editorTextFocus"
+      },
+      {
+        "command": "bkga.fixAtCursor",
+        "key": "ctrl+k g .",
+        "mac": "cmd+k g .",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
+        "command": "bkga.nextIssue",
+        "key": "ctrl+k g n",
+        "mac": "cmd+k g n",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
+        "command": "bkga.previousIssue",
+        "key": "ctrl+k g p",
+        "mac": "cmd+k g p",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
+        "command": "bkga.ignoreAtCursor",
+        "key": "ctrl+k g i",
+        "mac": "cmd+k g i",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
+        "command": "bkga.addWordAtCursor",
+        "key": "ctrl+k g w",
+        "mac": "cmd+k g w",
+        "when": "editorTextFocus && editorLangId == markdown"
       }
     ],
     "menus": {
@@ -453,15 +514,35 @@
           "when": "editorLangId == markdown && editorHasSelection"
         },
         {
-          "command": "bkga.addSelectionToCustomDictionary",
-          "when": "editorHasSelection"
-        },
-        {
           "command": "bkga.fixDocument",
           "when": "editorLangId == markdown"
         },
         {
           "command": "bkga.analyzeDocument",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.addSelectionToCustomDictionary",
+          "when": "false"
+        },
+        {
+          "command": "bkga.fixAtCursor",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.nextIssue",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.previousIssue",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.ignoreAtCursor",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.addWordAtCursor",
           "when": "editorLangId == markdown"
         }
       ],
@@ -472,8 +553,8 @@
           "group": "1_modification@90"
         },
         {
-          "command": "bkga.addSelectionToCustomDictionary",
-          "when": "editorLangId == markdown && editorHasSelection",
+          "command": "bkga.addWordAtCursor",
+          "when": "editorLangId == markdown",
           "group": "1_modification@91"
         }
       ]
@@ -509,11 +590,12 @@
           {
             "id": "fix",
             "title": "3. Markdown 문서에서 고치기",
-            "description": "밑줄에 마우스를 올리면 이유와 수정 버튼이 나옵니다. `Cmd/Ctrl + .`로 빠른 수정, `Cmd/Ctrl+K G Shift+F`로 문서 전체를 검토하며 고칠 수 있습니다.",
+            "description": "커서가 있는 줄에 수정안이 흐린 글씨로 보입니다. `Cmd/Ctrl+K` → `G` → `.`을 누를 때마다 고치고 다음 문제로 넘어갑니다. 문서 전체는 `Cmd/Ctrl+K` → `G` → `Shift+F`로 목록을 보며 한 번에 고칩니다.",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },
             "completionEvents": [
+              "onCommand:bkga.fixAtCursor",
               "onCommand:bkga.fixDocument",
               "onCommand:bkga.applySuggestion"
             ]

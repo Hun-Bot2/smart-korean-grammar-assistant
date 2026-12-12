@@ -8,7 +8,8 @@ import { categoryInfo } from './core/categories';
 import { validateEndpoint } from './core/endpoint';
 import { shouldIgnoreSnippet } from './core/filters';
 import { LruCache } from './core/lru';
-import { intersectsAny, segmentMarkdown } from './core/markdown';
+import { findKeyboardSlips } from './core/hanEng';
+import { intersectsAny, Segmentation, segmentMarkdown } from './core/markdown';
 import { Credentials } from './credentials';
 import { DOMAIN_NAME_PATTERN, stripPunctuation } from './customDictionaryMeta';
 import { log } from './logger';
@@ -109,7 +110,7 @@ export class DiagnosticsManager implements vscode.Disposable {
   /** Re-render diagnostics from the last result without calling the API. */
   refilter(doc: vscode.TextDocument): void {
     const state = this.getState(doc.uri);
-    if (state?.status === 'ok' && state.version === doc.version) {
+    if ((state?.status === 'ok' || state?.status === 'noKey') && state.version === doc.version) {
       this.publish(doc, state.issues);
     }
   }
@@ -127,8 +128,10 @@ export class DiagnosticsManager implements vscode.Disposable {
 
     const apiKey = await this.credentials.getApiKey();
     if (!apiKey) {
-      this.collection.delete(doc.uri);
-      this.setState(doc.uri, { status: 'noKey', version, issues: [] });
+      // Keyboard slips need no server: keep showing them without a key.
+      const local = doc.getText().length <= config.maxDocumentLength ? this.localIssues(doc) : [];
+      this.publish(doc, local);
+      this.setState(doc.uri, { status: 'noKey', version, issues: local });
       return this.getState(doc.uri);
     }
 
@@ -165,6 +168,7 @@ export class DiagnosticsManager implements vscode.Disposable {
     const cachePrefix = `${endpoint.url}\u0000${dictNames.join(',')}\u0000`;
 
     const segmentation = segmentMarkdown(text);
+    const local = this.localIssues(doc, segmentation);
     const blockTexts = segmentation.blocks.map((b) => text.slice(b.start, b.end));
     const blockIssues: (Issue[] | undefined)[] = blockTexts.map((t) =>
       this.cache.get(cachePrefix + t)
@@ -233,11 +237,42 @@ export class DiagnosticsManager implements vscode.Disposable {
       }
     });
 
+    issues.push(...local);
+    issues.sort((x, y) => x.start - y.start);
+
     this.notifiedError = undefined;
     const state: DocState = { status: 'ok', version, issues };
     this.publish(doc, issues);
     this.setState(doc.uri, state);
     return state;
+  }
+
+  /** Issues found without Bareun (prose only: code, URLs and markup are skipped). */
+  private localIssues(doc: vscode.TextDocument, segmentation?: Segmentation): DocIssue[] {
+    const text = doc.getText();
+    const seg = segmentation ?? segmentMarkdown(text);
+    const issues: DocIssue[] = [];
+    for (const block of seg.blocks) {
+      for (const slip of findKeyboardSlips(text.slice(block.start, block.end))) {
+        const start = block.start + slip.start;
+        const end = block.start + slip.end;
+        if (intersectsAny(start, end, seg.excluded)) {
+          continue;
+        }
+        issues.push({
+          start,
+          end,
+          original: slip.original,
+          suggestions: [slip.hangul],
+          category: 'KEYBOARD',
+          help: {
+            comment: `한/영 전환 없이 입력한 것 같습니다. 두벌식 자판으로는 '${slip.hangul}'입니다.`,
+          },
+          range: new vscode.Range(doc.positionAt(start), doc.positionAt(end)),
+        });
+      }
+    }
+    return issues;
   }
 
   private publish(doc: vscode.TextDocument, issues: readonly DocIssue[]): void {
@@ -250,6 +285,7 @@ export class DiagnosticsManager implements vscode.Disposable {
         continue;
       }
       if (
+        issue.category !== 'KEYBOARD' && // Latin by definition: the English filter must not hide it
         shouldIgnoreSnippet(issue.original, issue.category, {
           ignoreEnglish: config.ignoreEnglish,
         })
