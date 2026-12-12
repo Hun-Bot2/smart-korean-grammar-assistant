@@ -334,13 +334,23 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "bkga.fixAll",
+        "title": "문서 전체 한 번에 고치기",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.fixLine",
+        "title": "이 줄 전부 고치기 (선택 시 선택한 줄)",
+        "category": "BKGA"
+      },
+      {
         "command": "bkga.fixDocument",
-        "title": "문서의 모든 제안 검토 후 적용",
+        "title": "문서 전체 목록으로 검토 후 고치기 (선택 시 선택 영역)",
         "category": "BKGA"
       },
       {
         "command": "bkga.fixSelection",
-        "title": "선택 영역 제안 검토 후 적용",
+        "title": "선택 영역 목록으로 검토 후 고치기",
         "category": "BKGA"
       },
       {
@@ -443,18 +453,6 @@
         "when": "editorTextFocus && editorLangId == markdown"
       },
       {
-        "command": "bkga.fixSelection",
-        "key": "ctrl+k g f",
-        "mac": "cmd+k g f",
-        "when": "editorTextFocus && editorLangId == markdown && editorHasSelection"
-      },
-      {
-        "command": "bkga.fixDocument",
-        "key": "ctrl+k g shift+f",
-        "mac": "cmd+k g shift+f",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
         "command": "bkga.showCustomDictionary",
         "key": "ctrl+k g d",
         "mac": "cmd+k g d",
@@ -488,6 +486,24 @@
         "command": "bkga.addWordAtCursor",
         "key": "ctrl+k g w",
         "mac": "cmd+k g w",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
+        "command": "bkga.fixAll",
+        "key": "ctrl+k g shift+f",
+        "mac": "cmd+k g shift+f",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
+        "command": "bkga.fixLine",
+        "key": "ctrl+k g l",
+        "mac": "cmd+k g l",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
+        "command": "bkga.fixDocument",
+        "key": "ctrl+k g r",
+        "mac": "cmd+k g r",
         "when": "editorTextFocus && editorLangId == markdown"
       }
     ],
@@ -544,9 +560,22 @@
         {
           "command": "bkga.addWordAtCursor",
           "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.fixAll",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.fixLine",
+          "when": "editorLangId == markdown"
         }
       ],
       "editor/context": [
+        {
+          "command": "bkga.fixLine",
+          "when": "editorLangId == markdown",
+          "group": "1_modification@89"
+        },
         {
           "command": "bkga.fixSelection",
           "when": "editorLangId == markdown && editorHasSelection",
@@ -590,11 +619,13 @@
           {
             "id": "fix",
             "title": "3. Markdown 문서에서 고치기",
-            "description": "커서가 있는 줄에 수정안이 흐린 글씨로 보입니다. `Cmd/Ctrl+K` → `G` → `.`을 누를 때마다 고치고 다음 문제로 넘어갑니다. 문서 전체는 `Cmd/Ctrl+K` → `G` → `Shift+F`로 목록을 보며 한 번에 고칩니다.",
+            "description": "문서 전체를 한 번에 고치려면 `Cmd/Ctrl+K` → `G` → `Shift+F`. 지금 줄만 고치려면 `L`, 커서 위치 하나는 `.`입니다. 고치기 전에 목록으로 보고 싶으면 `R`. 모두 `Cmd/Ctrl+Z` 한 번으로 되돌릴 수 있습니다.",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },
             "completionEvents": [
+              "onCommand:bkga.fixAll",
+              "onCommand:bkga.fixLine",
               "onCommand:bkga.fixAtCursor",
               "onCommand:bkga.fixDocument",
               "onCommand:bkga.applySuggestion"

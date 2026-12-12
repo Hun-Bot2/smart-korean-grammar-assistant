@@ -240,9 +240,32 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return reviewAndApply(manager, editor, editor.selection);
   });
 
+  // Review list: the selection if there is one, otherwise the whole document.
   command('bkga.fixDocument', () => {
     const editor = vscode.window.activeTextEditor;
-    return editor ? reviewAndApply(manager, editor) : undefined;
+    if (!editor) {
+      return;
+    }
+    return reviewAndApply(manager, editor, editor.selection.isEmpty ? undefined : editor.selection);
+  });
+
+  // One keystroke, no list: everything in the document.
+  command('bkga.fixAll', () => {
+    const editor = vscode.window.activeTextEditor;
+    return editor ? reviewAndApply(manager, editor, undefined, false) : undefined;
+  });
+
+  // Every issue on the cursor's line (or on the selected lines), no list.
+  command('bkga.fixLine', () => {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) {
+      return;
+    }
+    const doc = editor.document;
+    const first = Math.min(...editor.selections.map((s) => s.start.line));
+    const last = Math.max(...editor.selections.map((s) => s.end.line));
+    const lines = new vscode.Range(first, 0, last, doc.lineAt(last).text.length);
+    return reviewAndApply(manager, editor, lines, false);
   });
 
   command('bkga.applySuggestion', applySuggestion);

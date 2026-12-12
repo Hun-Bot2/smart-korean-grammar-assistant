@@ -8,13 +8,15 @@ interface ReviewItem extends vscode.QuickPickItem {
 }
 
 /**
- * Bulk fixes are never applied blind: every change is listed, pre-selected, and
- * the user confirms. The edit is one undo step.
+ * Fix every visible issue (in `within`, or the whole document) in one edit.
+ * - review: list every change, pre-selected, and apply what the user keeps.
+ * - otherwise apply at once; it is one undo step and the notice offers 되돌리기.
  */
 export async function reviewAndApply(
   manager: DiagnosticsManager,
   editor: vscode.TextEditor,
-  within?: vscode.Range
+  within?: vscode.Range,
+  review = true
 ): Promise<void> {
   const doc = editor.document;
   if (!manager.shouldAnalyze(doc)) {
@@ -23,16 +25,19 @@ export async function reviewAndApply(
   }
 
   let state = manager.getState(doc.uri);
-  if (!state || state.status !== 'ok' || state.version !== doc.version) {
+  const usable = (s: typeof state) => !!s && (s.status === 'ok' || s.status === 'noKey');
+  if (!usable(state) || state!.version !== doc.version) {
     state = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Window, title: 'BKGA: 검사 중' },
       () => manager.analyze(doc)
     );
   }
-  if (!state || state.status !== 'ok') {
-    if (state?.status === 'noKey') {
-      vscode.commands.executeCommand('bkga.setApiKey');
-    }
+  if (!state || !usable(state)) {
+    return;
+  }
+  if (state.status === 'noKey' && state.issues.length === 0) {
+    // Only local checks ran; Bareun needs a key for the rest.
+    vscode.commands.executeCommand('bkga.setApiKey');
     return;
   }
   const version = state.version;
@@ -51,6 +56,11 @@ export async function reviewAndApply(
       within ? '$(check) BKGA: 선택 영역에 수정할 문제가 없습니다' : '$(check) BKGA: 수정할 문제가 없습니다',
       3000
     );
+    return;
+  }
+
+  if (!review) {
+    await applyAll(doc, issues, version);
     return;
   }
 
@@ -85,6 +95,39 @@ export async function reviewAndApply(
   if (await vscode.workspace.applyEdit(edit)) {
     vscode.window.setStatusBarMessage(`$(check) BKGA: ${picked.length}개 수정 (실행 취소: Cmd/Ctrl+Z)`, 4000);
   }
+}
+
+async function applyAll(
+  doc: vscode.TextDocument,
+  issues: readonly DocIssue[],
+  version: number
+): Promise<void> {
+  if (doc.version !== version) {
+    return;
+  }
+  const edit = new vscode.WorkspaceEdit();
+  for (const issue of issues) {
+    edit.replace(doc.uri, issue.range, issue.suggestions[0]);
+  }
+  if (!(await vscode.workspace.applyEdit(edit))) {
+    return;
+  }
+  const applied = doc.version;
+  const undo = '되돌리기';
+  // Not awaited: the command finishes now; the notice only offers the undo.
+  void vscode.window.showInformationMessage(`BKGA: ${issues.length}개를 고쳤습니다.`, undo).then(async (choice) => {
+    if (choice !== undo) {
+      return;
+    }
+    // Undo only our edit: if the user has typed since, leave it to Cmd/Ctrl+Z.
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document === doc);
+    if (editor && doc.version === applied) {
+      await vscode.window.showTextDocument(doc, editor.viewColumn);
+      await vscode.commands.executeCommand('undo');
+    } else {
+      vscode.window.setStatusBarMessage('BKGA: 그 뒤에 편집한 내용이 있어 Cmd/Ctrl+Z로 되돌려 주세요', 4000);
+    }
+  });
 }
 
 export interface ApplySuggestionArgs {

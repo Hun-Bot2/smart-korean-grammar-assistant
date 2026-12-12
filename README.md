@@ -5,14 +5,15 @@
 [![CI](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**Markdown으로 쓰는 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른(Bareun)](https://bareun.ai/) AI로 검사하고, 마우스 없이 키보드로 바로 고칩니다.**
+**Markdown으로 쓰는 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른(Bareun)](https://bareun.ai/) AI로 검사하고, 단축키 하나로 문서 전체를 고칩니다.**
 
-![줄 옆에 보이는 수정안 → Cmd+K G . 로 고치며 다음으로 → 문서 전체 검토](docs/images/hero.gif)
+![밑줄과 수정안 확인 → Cmd+K G Shift+F 한 번에 문서 전체 수정 → 되돌리기](docs/images/hero.gif)
 
-- **키보드만으로 고칩니다.** 커서가 있는 줄에는 수정안이 흐린 글씨로 바로 보이고(`되요 → 돼요`), `Cmd+K` → `G` → `.`을 누를 때마다 고치고 다음 문제로 넘어갑니다. 마우스를 올릴 필요가 없습니다.
+- **한 번에 싹 고칩니다.** `Cmd+K` → `G` → `Shift+F`로 문서 전체, `L`로 지금 줄을 바로 고칩니다. 마음에 안 들면 알림의 **되돌리기** 또는 `Cmd/Ctrl+Z` 한 번이면 원래대로 돌아갑니다.
+- **마우스를 올릴 필요가 없습니다.** 커서가 있는 줄에는 수정안이 흐린 글씨로 바로 보입니다(`되요` *→ 돼요*).
 - **한/영 전환 실수도 잡습니다.** `안녕gktpdy`처럼 영문 자판으로 친 한국어를 찾아 `하세요`로 바꿔 줍니다. 이 기능은 내 컴퓨터에서만 동작해서 API 키가 없어도 됩니다.
 - **이유까지 보여 줍니다.** 무엇이 틀렸는지뿐 아니라 바른이 제공하는 설명과 근거 규정(예: 한글 맞춤법 제35항)을 함께 보여 줍니다.
-- **고치기 전에 확인합니다.** 문서 전체를 고칠 때도 바뀔 내용을 목록으로 먼저 보여 주고, 고른 것만 적용합니다.
+- **원하면 확인하고 고칩니다.** `R`을 쓰면 바뀔 내용을 목록으로 먼저 보여 주고, 고른 것만 적용합니다.
 - **코드는 건드리지 않습니다.** 코드 블록, 인라인 코드, 링크 주소, front matter는 검사하지도, 전송하지도 않습니다.
 - **키는 안전하게 보관합니다.** API 키는 OS 보안 저장소(키체인)에만 저장됩니다.
 
@@ -32,21 +33,24 @@
 
 BKGA 단축키는 모두 **`Cmd+K`(Windows/Linux는 `Ctrl+K`)를 누르고 손을 뗀 뒤 `G`, 그다음 기능 키**를 누릅니다. 다른 확장이나 OS 단축키와 겹치지 않게 하려고 이렇게 묶었습니다.
 
-### 키보드로 하나씩 (추천)
+| 고칠 범위 | 누르는 키 | 목록 확인 |
+|---|---|---|
+| **문서 전체** | `Cmd+K` → `G` → `Shift+F` | 없이 바로 |
+| **지금 줄** (선택하면 선택한 줄들) | `Cmd+K` → `G` → `L` | 없이 바로 |
+| 커서 위치 하나, 고친 뒤 다음 문제로 | `Cmd+K` → `G` → `.` | 없이 바로 |
+| 문서 전체 (선택하면 선택 영역) | `Cmd+K` → `G` → `R` | 목록에서 고른 것만 |
+
+바로 고친 뒤에는 "N개를 고쳤습니다 · **되돌리기**" 알림이 뜹니다. `Cmd/Ctrl+Z` 한 번으로도 전부 되돌아갑니다. 빠른 수정 메뉴(`Cmd/Ctrl + .`)에도 *이 줄 전부 고치기*, *문서 전체 한 번에 고치기*가 있습니다.
 
 ![커서가 있는 줄의 흐린 수정안과 분류별 배경색](docs/images/inline.png)
 
-1. 커서가 있는 줄에는 문제 옆에 수정안이 흐린 글씨로 보입니다: `설치하면 되요.` *→ 돼요.*
-2. `Cmd+K` → `G` → `.` : 커서 위치의 문제를 고치고 다음 문제로 갑니다. 커서 위치에 문제가 없으면 다음 문제로 먼저 이동합니다.
-3. 넘기고 싶으면 `Cmd+K` → `G` → `N`(다음) / `P`(이전)로 이동합니다. 이동하면 설명 창이 자동으로 열립니다.
-4. 고유명사라서 계속 걸리면 `Cmd+K` → `G` → `W`로 사용자 사전에 넣고, 이 문서에서만 넘기려면 `Cmd+K` → `G` → `I`로 무시합니다.
+커서가 있는 줄에는 문제 옆에 수정안이 흐린 글씨로 보입니다(`설치하면 되요.` *→ 돼요.*). 고치기 전에 무엇이 바뀔지 마우스 없이 볼 수 있습니다.
 
-### 한꺼번에
+### 일부만 넘기기
 
-| 범위 | 방법 |
-|---|---|
-| 선택한 부분 | 텍스트 선택 → `Cmd+K` → `G` → `F` |
-| 문서 전체 | `Cmd+K` → `G` → `Shift+F` |
+- 문제 사이 이동: `Cmd+K` → `G` → `N`(다음) / `P`(이전). 이동하면 설명 창이 저절로 열립니다.
+- 이 단어는 고치지 않기: 커서를 올리고 `Cmd+K` → `G` → `I` (무시 목록에 저장, 이후 전체 수정에서도 빠짐).
+- 고유명사라서 계속 걸림: `Cmd+K` → `G` → `W` (사용자 사전에 추가).
 
 ### 한/영 전환 실수
 
@@ -122,12 +126,13 @@ BKGA 단축키는 모두 **`Cmd+K`(Windows/Linux는 `Ctrl+K`)를 누르고 손�
 
 | 마지막 키 | 명령 |
 |---|---|
-| `.` | 커서 위치 수정하고 다음으로 |
+| `Shift+F` | **문서 전체 한 번에 고치기** |
+| `L` | 지금 줄(또는 선택한 줄들) 전부 고치기 |
+| `.` | 커서 위치 하나 고치고 다음으로 |
+| `R` | 목록으로 검토 후 고치기 (선택 시 선택 영역) |
 | `N` / `P` | 다음 / 이전 문제로 이동 (설명 창 자동 표시) |
 | `I` | 커서 위치 단어 무시 |
 | `W` | 커서 위치 단어(또는 선택)를 사용자 사전에 추가 |
-| `F` | 선택 영역 제안 검토 후 적용 |
-| `Shift+F` | 문서 전체 제안 검토 후 적용 |
 | `A` | 현재 문서 다시 검사 |
 | `D` | 사용자 사전 보기 |
 | `E` | 켜기/끄기 |
@@ -164,9 +169,9 @@ BKGA 단축키는 모두 **`Cmd+K`(Windows/Linux는 `Ctrl+K`)를 누르고 손�
 
 ## English
 
-**BKGA** checks Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API. Each underline explains *why* it is wrong (with the relevant rule), and bulk fixes are always previewed before they are applied. Code blocks, inline code, links and front matter are never checked or sent. Your API key is kept in the OS keychain via VS Code SecretStorage.
+**BKGA** checks Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API. Each underline explains *why* it is wrong (with the relevant rule), and the whole document can be fixed in one keystroke (or reviewed as a list first). Code blocks, inline code, links and front matter are never checked or sent. Your API key is kept in the OS keychain via VS Code SecretStorage.
 
-Everything works from the keyboard: the suggestion for the current line is shown inline, and the chord `Cmd/Ctrl+K` → `G` → `.` fixes the issue under the cursor and moves to the next (`N`/`P` navigate, `I` ignores, `W` adds to the custom dictionary). Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is detected locally, with no API call.
+Everything works from the keyboard: the suggestion for the current line is shown inline, `Cmd/Ctrl+K` → `G` → `Shift+F` fixes the whole document in one step (`L`: current line, `.`: the issue under the cursor, `R`: review a list first); one undo reverts it. `N`/`P` navigate, `I` ignores, `W` adds to the custom dictionary. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is detected locally, with no API call.
 
 Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set API Key) → open a Markdown file.
 

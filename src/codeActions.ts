@@ -65,9 +65,13 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
     }
 
     if (sawOurs) {
-      const all = new vscode.CodeAction('BKGA: 이 문서의 모든 제안 검토 후 적용…', vscode.CodeActionKind.QuickFix);
-      all.command = { command: 'bkga.fixDocument', title: '모든 제안 검토' };
-      actions.push(all);
+      const line = new vscode.CodeAction('BKGA: 이 줄 전부 고치기', vscode.CodeActionKind.QuickFix);
+      line.command = { command: 'bkga.fixLine', title: '이 줄 전부 고치기' };
+      const all = new vscode.CodeAction('BKGA: 문서 전체 한 번에 고치기', vscode.CodeActionKind.QuickFix);
+      all.command = { command: 'bkga.fixAll', title: '문서 전체 고치기' };
+      const review = new vscode.CodeAction('BKGA: 문서 전체 목록으로 검토 후 고치기…', vscode.CodeActionKind.QuickFix);
+      review.command = { command: 'bkga.fixDocument', title: '모든 제안 검토' };
+      actions.push(line, all, review);
     }
     return actions;
   }
