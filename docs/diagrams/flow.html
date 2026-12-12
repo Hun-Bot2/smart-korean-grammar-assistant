@@ -1,0 +1,91 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="_style.css"></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img"
+  aria-label="Cmd+K A를 누르면 문서를 문단으로 나누고, 저장된 결과와 비교해 새로 쓴 문단만 바른AI로 보낸 뒤, 받은 결과로 고치고 저장한다">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+  </defs>
+  <rect width="1200" height="660" fill="#ffffff"/>
+  <text x="40" y="50" class="t-title">⌘K A(전체 고치기)나 ⌘K G(검사만)를 누르면</text>
+  <text x="40" y="76" class="t-s">입력하는 동안에는 아무것도 보내지 않습니다. 파란 선만 바른AI 서버로 나갑니다.</text>
+
+  <!-- step headers -->
+  <text x="40" y="128" class="t-h">1  문단으로 나눕니다</text>
+  <text x="470" y="128" class="t-h">2  저장된 결과와 비교합니다</text>
+  <text x="820" y="128" class="t-h">3  바뀐 문단만 보냅니다</text>
+  <line x1="40" y1="140" x2="1160" y2="140" stroke="#d0d7de"/>
+
+  <!-- document -->
+  <rect x="40" y="160" width="390" height="290" rx="8" class="frame"/>
+  <text x="56" y="182" class="t-s">notes.md</text>
+
+  <rect x="56" y="194" width="358" height="56" rx="6" class="card"/>
+  <text x="70" y="218" class="t-b">오늘은 며칠 동안 써 본 방법을 정리한다.</text>
+  <text x="70" y="239" class="t-s">어제 검사한 뒤 그대로인 문단</text>
+
+  <rect x="56" y="260" width="358" height="56" rx="6" fill="#ffffff" stroke="#8c959f" stroke-dasharray="5 4"/>
+  <text x="70" y="284" class="t-code">```bash  npm install  ```</text>
+  <text x="70" y="305" class="t-s">코드 블록</text>
+
+  <rect x="56" y="326" width="358" height="56" rx="6" class="card"/>
+  <text x="70" y="350" class="t-b">설치가 안 되면 문의하세요.</text>
+  <text x="70" y="371" class="t-s">지난번 전체 고치기로 고친 문단</text>
+
+  <rect x="56" y="392" width="358" height="48" rx="6" fill="#ffffff" stroke="#0969da" stroke-width="2.5"/>
+  <text x="70" y="414" class="t-b" style="font-weight:700">내일 다시 시도하면 되요.</text>
+  <text x="70" y="432" class="t-s">방금 새로 쓴 문단</text>
+
+  <!-- compare rows -->
+  <g stroke="#8c959f" stroke-width="1.5">
+    <line x1="414" y1="222" x2="470" y2="222"/>
+    <line x1="414" y1="288" x2="470" y2="288"/>
+    <line x1="414" y1="354" x2="470" y2="354"/>
+  </g>
+  <text x="482" y="218" class="t-b">저장된 결과와 같음</text>
+  <text x="482" y="238" class="t-s">→ 저장된 결과를 씀, 안 보냄</text>
+  <text x="482" y="284" class="t-b">글이 아님</text>
+  <text x="482" y="304" class="t-s">→ 검사하지 않음, 안 보냄</text>
+  <text x="482" y="350" class="t-b">고친 결과를 저장해 둠</text>
+  <text x="482" y="370" class="t-s">→ 저장된 결과를 씀, 안 보냄</text>
+
+  <path d="M414,416 L470,416" stroke="#0969da" stroke-width="3" fill="none"/>
+  <text x="482" y="412" class="t-b t-accent" style="font-weight:700">저장된 결과 없음</text>
+  <text x="482" y="432" class="t-s t-accent">→ 이 문단만 보냄</text>
+
+  <!-- send -->
+  <path d="M640,416 L812,416" class="net" marker-end="url(#ab)"/>
+
+  <rect x="820" y="160" width="340" height="290" rx="8" class="frame-g"/>
+  <text x="840" y="190" class="t-h">바른AI API</text>
+  <text x="840" y="210" class="t-s">api.bareun.ai</text>
+  <text x="840" y="252" class="t-s">받은 것</text>
+  <text x="840" y="276" class="t-b">"내일 다시 시도하면 되요."</text>
+  <text x="840" y="318" class="t-s">돌려준 것</text>
+  <text x="840" y="342" class="t-b">되요 → <tspan style="font-weight:700">돼요</tspan></text>
+  <text x="840" y="364" class="t-s">이유: '되어'가 줄면 '돼'</text>
+  <text x="840" y="384" class="t-s">근거: 한글 맞춤법 제35항</text>
+
+  <!-- back -->
+  <path d="M990,450 L990,498" class="net" marker-end="url(#ab)"/>
+
+  <text x="40" y="500" class="t-h">4  받은 결과로 고치고, 저장합니다</text>
+  <line x1="40" y1="512" x2="1160" y2="512" stroke="#d0d7de"/>
+
+  <rect x="40" y="530" width="360" height="96" rx="8" class="frame"/>
+  <rect x="58" y="548" width="74" height="26" rx="5" fill="#1f2328"/>
+  <text x="95" y="566" class="t-code" text-anchor="middle" style="fill:#fff">⌘K A</text>
+  <text x="144" y="566" class="t-b" style="font-weight:700">문서에서 바로 고침</text>
+  <text x="58" y="600" class="t-b">되요 → 돼요, 고친 자리에 초록 점선</text>
+  <text x="58" y="618" class="t-s">Cmd+Z 한 번이면 전부 원래대로</text>
+
+  <rect x="420" y="530" width="360" height="96" rx="8" class="card"/>
+  <rect x="438" y="548" width="74" height="26" rx="5" class="card-w"/>
+  <text x="475" y="566" class="t-code" text-anchor="middle">⌘K G</text>
+  <text x="524" y="566" class="t-b" style="font-weight:700">밑줄만 표시</text>
+  <text x="438" y="600" class="t-b">고치지 않고 틀린 곳만 보여 줌</text>
+  <text x="438" y="618" class="t-s">마우스를 올리면 이유와 근거</text>
+
+  <rect x="800" y="530" width="360" height="96" rx="8" class="card"/>
+  <text x="818" y="566" class="t-b" style="font-weight:700">결과를 이 컴퓨터에 저장</text>
+  <text x="818" y="600" class="t-b">다음 검사 때 이 문단도 안 보냄</text>
+  <text x="818" y="618" class="t-s">VS Code를 다시 켜도 유지</text>
+</svg></body></html>
