@@ -107,10 +107,51 @@ export class DiagnosticsManager implements vscode.Disposable {
     this.emitter.fire(uri);
   }
 
+  /**
+   * Nothing is analysed while typing. Existing results follow the edit instead:
+   * issues after a change move with it, issues the change touches are dropped.
+   */
+  followEdit(e: vscode.TextDocumentChangeEvent): void {
+    const state = this.getState(e.document.uri);
+    if (!state || state.issues.length === 0 || e.contentChanges.length === 0) {
+      if (state) {
+        state.version = e.document.version;
+      }
+      return;
+    }
+    const doc = e.document;
+    const kept: DocIssue[] = [];
+    for (const issue of state.issues) {
+      let delta = 0;
+      let touched = false;
+      for (const c of e.contentChanges) {
+        const cStart = c.rangeOffset;
+        const cEnd = c.rangeOffset + c.rangeLength;
+        const before = c.rangeLength === 0 ? cStart <= issue.start : cEnd <= issue.start;
+        if (before) {
+          delta += c.text.length - c.rangeLength;
+        } else if (cStart < issue.end) {
+          touched = true;
+          break;
+        }
+      }
+      if (touched) {
+        continue;
+      }
+      const start = issue.start + delta;
+      const end = issue.end + delta;
+      kept.push({ ...issue, start, end, range: new vscode.Range(doc.positionAt(start), doc.positionAt(end)) });
+    }
+    const next: DocState = { ...state, version: doc.version, issues: kept };
+    this.states.set(doc.uri.toString(), next);
+    this.publish(doc, kept);
+    this.emitter.fire(doc.uri);
+  }
+
   /** Re-render diagnostics from the last result without calling the API. */
   refilter(doc: vscode.TextDocument): void {
     const state = this.getState(doc.uri);
-    if ((state?.status === 'ok' || state?.status === 'noKey') && state.version === doc.version) {
+    if (state && ['ok', 'noKey', 'idle'].includes(state.status) && state.version === doc.version) {
       this.publish(doc, state.issues);
     }
   }
@@ -215,8 +256,15 @@ export class DiagnosticsManager implements vscode.Disposable {
     if (this.inflight.get(key) === controller) {
       this.inflight.delete(key);
     }
-    if (controller.signal.aborted || doc.isClosed || doc.version !== version) {
+    if (controller.signal.aborted || doc.isClosed) {
       // A newer analysis owns this document now.
+      return undefined;
+    }
+    if (doc.version !== version) {
+      // Edited while the request was out: the offsets no longer fit. Nothing is
+      // sent again on its own; the user runs the command again.
+      this.setState(doc.uri, { status: 'idle', version: doc.version, issues: this.getState(doc.uri)?.issues ?? [] });
+      vscode.window.setStatusBarMessage('BKGA: 검사하는 동안 문서가 바뀌었습니다. 다시 실행해 주세요', 4000);
       return undefined;
     }
 

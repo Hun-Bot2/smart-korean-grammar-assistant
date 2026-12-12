@@ -20,7 +20,8 @@ export class StatusBarManager implements vscode.Disposable {
       return;
     }
     this.item.backgroundColor = undefined;
-    this.item.command = 'bkga.showOutput';
+    // One action: clicking BKGA fixes the document (text is sent only now).
+    this.item.command = 'bkga.fixAll';
 
     switch (state?.status) {
       case 'analyzing':
@@ -29,7 +30,7 @@ export class StatusBarManager implements vscode.Disposable {
         break;
       case 'noKey':
         this.item.text = '$(key) BKGA: API 키 설정';
-        this.item.tooltip = '바른 API 키를 설정하면 검사를 시작합니다.';
+        this.item.tooltip = '바른 API 키를 설정하면 전체 고치기를 쓸 수 있습니다.';
         this.item.command = 'bkga.setApiKey';
         this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
         break;
@@ -50,12 +51,12 @@ export class StatusBarManager implements vscode.Disposable {
         this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
         break;
       case 'ok':
-        this.item.text = diagnosticCount > 0 ? `$(edit) BKGA ${diagnosticCount}` : '$(check) BKGA';
+        this.item.text = diagnosticCount > 0 ? `$(wand) BKGA ${diagnosticCount}` : '$(check) BKGA';
         this.item.tooltip = this.breakdown(state, diagnosticCount);
         break;
       default:
-        this.item.text = '$(book) BKGA';
-        this.item.tooltip = '바른 한국어 문법 검사기';
+        this.item.text = '$(wand) BKGA';
+        this.item.tooltip = '클릭하거나 Cmd/Ctrl+K → G → Shift+F: 문서를 바른으로 보내 전체 고치기.\n입력하는 동안에는 아무것도 보내지 않습니다.';
     }
     this.item.show();
   }
@@ -76,7 +77,7 @@ export class StatusBarManager implements vscode.Disposable {
       md.appendText(`${label}: ${n}`);
       md.appendMarkdown('  \n');
     }
-    md.appendMarkdown('\n클릭하면 문제 패널을 엽니다.');
+    md.appendMarkdown('\n클릭하면 전체 고치기 (Cmd/Ctrl+K → G → Shift+F)');
     return md;
   }
 
