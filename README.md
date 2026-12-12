@@ -7,9 +7,9 @@
 
 **Markdown으로 쓴 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른(Bareun)](https://bareun.ai/) AI로 검사해, 단축키 한 번에 문서 전체를 고칩니다.**
 
-![Cmd+K G Shift+F 한 번으로 문서 전체가 고쳐지는 모습](docs/images/hero.gif)
+![Cmd+K G 한 번으로 문서 전체가 고쳐지는 모습](docs/images/hero.gif)
 
-- **한 번에 싹 고칩니다.** `Cmd+K` → `G` → `Shift+F` 한 번이면 문서 전체를 검사하고 바로 고칩니다. 결과가 마음에 안 들면 알림의 **되돌리기**나 `Cmd/Ctrl+Z` 한 번으로 원래대로 돌아갑니다.
+- **한 번에 싹 고칩니다.** `Cmd+K` → `G` 한 번이면 문서 전체를 검사하고 바로 고칩니다. 결과가 마음에 안 들면 알림의 **되돌리기**나 `Cmd/Ctrl+Z` 한 번으로 원래대로 돌아갑니다.
 - **입력하는 동안에는 아무것도 보내지 않습니다.** 글은 고치기나 검사 명령을 실행한 그때만 바른으로 전송됩니다. 이미 검사했고 바뀌지 않은 문단은 다시 보내지 않습니다.
 - **코드는 건드리지 않습니다.** 코드 블록, 인라인 코드, 링크 주소, front matter는 검사하지도, 전송하지도 않습니다.
 - **한/영 전환 실수도 고칩니다.** `안녕gktpdy`처럼 영문 자판으로 친 한국어를 `안녕하세요`로 고칩니다. 이 검사는 전송 없이 내 컴퓨터에서 합니다.
@@ -21,9 +21,9 @@
 
 1. **API 키 발급:** [bareun.ai](https://bareun.ai/)에 가입하고 API 키를 복사합니다.
 2. **키 저장:** `Cmd/Ctrl+Shift+P` → **BKGA: API 키 설정** → 붙여넣기.
-3. **고치기:** Markdown 파일에서 `Cmd+K` → `G` → `Shift+F` (Windows/Linux는 `Ctrl+K` → `G` → `Shift+F`). 상태 표시줄의 **BKGA**를 클릭해도 됩니다.
+3. **고치기:** Markdown 파일에서 `Cmd+K` → `G` (Windows/Linux는 `Ctrl+K` → `G`). 상태 표시줄의 **BKGA**를 클릭해도 됩니다.
 
-> 단축키는 `Cmd+K`를 누르고 손을 뗀 뒤 `G`, 그다음 `Shift+F`를 차례로 누릅니다. 다른 확장이나 OS 단축키와 겹치지 않도록 이렇게 묶었습니다.
+> 단축키는 `Cmd+K`를 누르고 손을 뗀 뒤 `G`를 누릅니다(G는 Grammar). 검사만 하려면 `Cmd+K` → `A`. 두 단축키 모두 VS Code 기본 단축키와 겹치지 않습니다.
 
 설치하면 시작 안내가 열립니다. 다시 보려면 `Cmd/Ctrl+Shift+P` → **BKGA: 시작 안내 열기**.
 
@@ -33,8 +33,8 @@
 
 | 하고 싶은 것 | 방법 |
 |---|---|
-| **문서 전체 고치기** | `Cmd+K` → `G` → `Shift+F`, 상태 표시줄 **BKGA** 클릭, 또는 우클릭 → *전체 고치기* |
-| 고치기 전에 무엇이 바뀔지 보기 | `Cmd+K` → `G` → `A` (검사만 하기: 밑줄로 표시하고 고치지 않음) |
+| **문서 전체 고치기** | `Cmd+K` → `G`, 상태 표시줄 **BKGA** 클릭, 또는 우클릭 → *전체 고치기* |
+| 고치기 전에 무엇이 바뀔지 보기 | `Cmd+K` → `A` (검사만 하기: 밑줄로 표시하고 고치지 않음) |
 | 목록에서 골라서 고치기 | 명령 팔레트 → **BKGA: 목록으로 검토 후 고치기** |
 | 되돌리기 | 고친 뒤 뜨는 알림의 **되돌리기**, 또는 `Cmd/Ctrl+Z` 한 번 |
 
@@ -101,16 +101,14 @@
 
 ## 단축키
 
-`Cmd+K`(Windows/Linux는 `Ctrl+K`) → `G` → 아래 키를 차례로 누릅니다.
+`Cmd+K`(Windows/Linux는 `Ctrl+K`)를 누르고 손을 뗀 뒤 다음 키를 누릅니다.
 
-| 마지막 키 | 명령 |
+| 단축키 | 명령 |
 |---|---|
-| `Shift+F` | **전체 고치기** |
-| `A` | 검사만 하기 (밑줄로 표시) |
-| `D` | 사용자 사전 보기 |
-| `E` | 켜기/끄기 |
+| `Cmd+K` → `G` | **전체 고치기** |
+| `Cmd+K` → `A` | 검사만 하기 (밑줄로 표시) |
 
-바꾸려면 `Cmd/Ctrl+K Cmd/Ctrl+S`(키보드 단축키 설정)에서 `bkga`를 검색하세요. 모든 명령은 명령 팔레트에서 `BKGA:`로 찾을 수 있습니다.
+사용자 사전 보기, 켜기/끄기 같은 나머지 명령은 명령 팔레트에서 `BKGA:`로 찾을 수 있습니다. 단축키를 바꾸려면 `Cmd/Ctrl+K Cmd/Ctrl+S`(키보드 단축키 설정)에서 `bkga`를 검색하세요.
 
 ## 설정
 
@@ -142,9 +140,9 @@
 
 ## English
 
-**BKGA** fixes Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API, in one keystroke: `Cmd/Ctrl+K` → `G` → `Shift+F` checks the whole document and applies every fix; one undo reverts it. Nothing is sent while you type or when a file is opened: text goes to Bareun only when you run a command, and unchanged paragraphs that were already checked are not sent again. Code blocks, inline code, links and front matter are never checked or sent. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is fixed locally. `Cmd/Ctrl+K` → `G` → `A` only underlines what would change. Your API key is kept in the OS keychain via VS Code SecretStorage.
+**BKGA** fixes Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API, in one keystroke: `Cmd/Ctrl+K` → `G` checks the whole document and applies every fix; one undo reverts it. Nothing is sent while you type or when a file is opened: text goes to Bareun only when you run a command, and unchanged paragraphs that were already checked are not sent again. Code blocks, inline code, links and front matter are never checked or sent. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is fixed locally. `Cmd/Ctrl+K` → `A` only underlines what would change. Your API key is kept in the OS keychain via VS Code SecretStorage.
 
-Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set API Key) → press `Cmd/Ctrl+K` → `G` → `Shift+F` in a Markdown file.
+Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set API Key) → press `Cmd/Ctrl+K` → `G` in a Markdown file.
 
 ---
 

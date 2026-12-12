@@ -114,3 +114,20 @@ describe('charDiff', () => {
     ]);
   });
 });
+
+describe('keybindings', () => {
+  const pkg = require('../../package.json');
+  const keys: string[] = pkg.contributes.keybindings.flatMap((k: any) => [k.key, k.mac].filter(Boolean));
+  it('Cmd/Ctrl+K G fires at once: no binding uses another binding as its prefix', () => {
+    for (const a of keys) {
+      for (const b of keys) {
+        assert.ok(!b.startsWith(`${a} `), `'${b}' would make '${a}' wait for another key`);
+      }
+    }
+  });
+  it('fix all is Cmd/Ctrl+K G and check is Cmd/Ctrl+K A', () => {
+    const by = (cmd: string) => pkg.contributes.keybindings.find((k: any) => k.command === cmd);
+    assert.deepStrictEqual([by('bkga.fixAll').mac, by('bkga.fixAll').key], ['cmd+k g', 'ctrl+k g']);
+    assert.deepStrictEqual([by('bkga.analyzeDocument').mac, by('bkga.analyzeDocument').key], ['cmd+k a', 'ctrl+k a']);
+  });
+});

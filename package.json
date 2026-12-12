@@ -432,27 +432,15 @@
     "keybindings": [
       {
         "command": "bkga.fixAll",
-        "key": "ctrl+k g shift+f",
-        "mac": "cmd+k g shift+f",
+        "key": "ctrl+k g",
+        "mac": "cmd+k g",
         "when": "editorTextFocus && editorLangId == markdown"
       },
       {
         "command": "bkga.analyzeDocument",
-        "key": "ctrl+k g a",
-        "mac": "cmd+k g a",
+        "key": "ctrl+k a",
+        "mac": "cmd+k a",
         "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.showCustomDictionary",
-        "key": "ctrl+k g d",
-        "mac": "cmd+k g d",
-        "when": "editorTextFocus"
-      },
-      {
-        "command": "bkga.toggleEnabled",
-        "key": "ctrl+k g e",
-        "mac": "cmd+k g e",
-        "when": "editorTextFocus"
       }
     ],
     "menus": {
@@ -546,7 +534,7 @@
           {
             "id": "fix",
             "title": "3. 전체 고치기",
-            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `G` → `Shift+F`를 누르면 그때 문서를 바른으로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
+            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `G`를 누르면 그때 문서를 바른으로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },
