@@ -1,25 +1,78 @@
 import * as vscode from 'vscode';
-import { DiagnosticsManager } from './diagnostics';
+import { DICT_KEY_BY_POS } from './customDictionaryMeta';
+import { DIAGNOSTIC_SOURCE, DiagnosticsManager } from './diagnostics';
+
+const MAX_REPLACEMENTS = 3;
 
 export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
-  public static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix];
+  static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix];
 
-  constructor(private diagnosticsManager: DiagnosticsManager) {}
+  constructor(private readonly diagnostics: DiagnosticsManager) {}
 
-  provideCodeActions(document: vscode.TextDocument, range: vscode.Range, context: vscode.CodeActionContext, token: vscode.CancellationToken) {
+  provideCodeActions(
+    document: vscode.TextDocument,
+    _range: vscode.Range,
+    context: vscode.CodeActionContext
+  ): vscode.CodeAction[] {
     const actions: vscode.CodeAction[] = [];
+    let sawOurs = false;
 
     for (const diag of context.diagnostics) {
-      const suggestion = (diag as any).suggestion;
-      if (suggestion) {
-        const fix = new vscode.CodeAction('Replace with suggestion', vscode.CodeActionKind.QuickFix);
+      if (diag.source !== DIAGNOSTIC_SOURCE) {
+        continue;
+      }
+      const issue = this.diagnostics.getIssue(diag);
+      if (!issue) {
+        continue;
+      }
+      sawOurs = true;
+
+      issue.suggestions.slice(0, MAX_REPLACEMENTS).forEach((suggestion, index) => {
+        const fix = new vscode.CodeAction(
+          `'${preview(issue.original)}' → '${preview(suggestion)}'(으)로 수정`,
+          vscode.CodeActionKind.QuickFix
+        );
         fix.edit = new vscode.WorkspaceEdit();
         fix.edit.replace(document.uri, diag.range, suggestion);
         fix.diagnostics = [diag];
+        fix.isPreferred = index === 0;
         actions.push(fix);
+      });
+
+      const word = issue.original.trim();
+      if (word && !/\s/.test(word)) {
+        const ignore = new vscode.CodeAction(`'${preview(word)}' 무시하기`, vscode.CodeActionKind.QuickFix);
+        ignore.command = { command: 'bkga.ignoreWord', title: '무시', arguments: [{ word }] };
+        ignore.diagnostics = [diag];
+        actions.push(ignore);
+      }
+
+      const dictWord = issue.lemma || word;
+      if (dictWord && !/\s/.test(dictWord)) {
+        const add = new vscode.CodeAction(
+          `'${preview(dictWord)}'을(를) 사용자 사전에 추가…`,
+          vscode.CodeActionKind.QuickFix
+        );
+        add.command = {
+          command: 'bkga.addWordToCustomDictionary',
+          title: '사용자 사전에 추가',
+          arguments: [{ word: dictWord, suggestedDictKey: issue.pos ? DICT_KEY_BY_POS[issue.pos] : undefined }],
+        };
+        add.diagnostics = [diag];
+        actions.push(add);
       }
     }
 
+    if (sawOurs) {
+      const all = new vscode.CodeAction('BKGA: 이 문서의 모든 제안 검토 후 적용…', vscode.CodeActionKind.QuickFix);
+      all.command = { command: 'bkga.fixDocument', title: '모든 제안 검토' };
+      actions.push(all);
+    }
     return actions;
   }
+}
+
+function preview(text: string): string {
+  const flat = text.replace(/\s*\r?\n\s*/g, ' ');
+  return flat.length > 30 ? `${flat.slice(0, 29)}…` : flat;
 }

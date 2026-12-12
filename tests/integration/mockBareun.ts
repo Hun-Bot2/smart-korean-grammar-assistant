@@ -1,0 +1,58 @@
+import * as http from 'http';
+import { AddressInfo } from 'net';
+
+export interface RecordedRequest {
+  path: string;
+  apiKey: string | undefined;
+  body: any;
+}
+
+/**
+ * A stand-in for api.bareun.ai: flags every '되요' as SPACING/GRAMMER with
+ * UTF-32 offsets, exactly like the real CorrectError endpoint.
+ */
+export function startMockBareun(): Promise<{ port: number; requests: RecordedRequest[]; close: () => void }> {
+  const requests: RecordedRequest[] = [];
+  const server = http.createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/__requests') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(requests));
+      return;
+    }
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      const body = raw ? JSON.parse(raw) : {};
+      requests.push({ path: req.url ?? '', apiKey: req.headers['api-key'] as string | undefined, body });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url?.includes('CustomDictionary')) {
+        res.end(JSON.stringify({ updatedDomainName: body.domain_name }));
+        return;
+      }
+      const content: string = body.document?.content ?? '';
+      const cps = [...content];
+      const blocks = [];
+      for (let i = 0; i + 1 < cps.length; i++) {
+        if (cps[i] === '되' && cps[i + 1] === '요') {
+          blocks.push({
+            origin: { content: '되요', beginOffset: i, length: 2 },
+            revised: '돼요',
+            revisions: [{ revised: '돼요', category: 'GRAMMER', helpId: 'h1', score: 1 }],
+          });
+        }
+      }
+      res.end(
+        JSON.stringify({
+          origin: content,
+          revisedBlocks: blocks,
+          helps: { h1: { id: 'h1', category: 'GRAMMER', comment: "'되어요'의 준말은 '돼요'입니다.", ruleArticle: '한글 맞춤법 제35항' } },
+        })
+      );
+    });
+  });
+  return new Promise((resolve) =>
+    server.listen(0, '127.0.0.1', () =>
+      resolve({ port: (server.address() as AddressInfo).port, requests, close: () => server.close() })
+    )
+  );
+}
