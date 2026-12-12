@@ -138,6 +138,15 @@ export function groupCounts(issues: readonly { category: string }[]): string {
     .join(' · ');
 }
 
+/** Progress text for a check: "3/7" requests answered, once there is more than one. */
+export function checkProgress(p: vscode.Progress<{ message?: string }>): (done: number, total: number) => void {
+  return (done, total) => {
+    if (total > 1) {
+      p.report({ message: `${done}/${total}` });
+    }
+  };
+}
+
 export function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}초`;
 }

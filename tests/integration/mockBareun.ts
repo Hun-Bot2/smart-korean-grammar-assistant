@@ -13,7 +13,13 @@ export interface RecordedRequest {
  */
 export function startMockBareun(): Promise<{ port: number; requests: RecordedRequest[]; close: () => void }> {
   const requests: RecordedRequest[] = [];
+  let inflight = 0;
+  let peak = 0;
   const server = http.createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/__peak') {
+      res.end(String(peak));
+      return;
+    }
     if (req.method === 'GET' && req.url === '/__requests') {
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(requests));
@@ -21,8 +27,15 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
     }
     let raw = '';
     req.on('data', (c) => (raw += c));
-    req.on('end', () => {
+    req.on('end', async () => {
       const body = raw ? JSON.parse(raw) : {};
+      // '느린' makes the answer take 300ms, to see requests overlap.
+      if (String(body.document?.content ?? '').includes('느린')) {
+        inflight++;
+        peak = Math.max(peak, inflight);
+        await new Promise((r) => setTimeout(r, 300));
+        inflight--;
+      }
       requests.push({ path: req.url ?? '', apiKey: req.headers['api-key'] as string | undefined, body });
       res.setHeader('Content-Type', 'application/json');
       if (req.url?.includes('CustomDictionary')) {

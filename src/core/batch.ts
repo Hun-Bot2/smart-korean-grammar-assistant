@@ -37,6 +37,22 @@ export function buildBatches(texts: readonly string[], maxChars: number): Batch[
   return batches;
 }
 
+/** Split a batch of several blocks into two smaller ones (block indexes kept). */
+export function splitBatch(batch: Batch, texts: readonly string[]): Batch[] {
+  const half = Math.ceil(batch.parts.length / 2);
+  return [batch.parts.slice(0, half), batch.parts.slice(half)].map((parts) => {
+    const out: Batch = { content: '', parts: [] };
+    for (const p of parts) {
+      if (out.parts.length > 0) {
+        out.content += BATCH_SEPARATOR;
+      }
+      out.parts.push({ blockIndex: p.blockIndex, offset: out.content.length, length: p.length });
+      out.content += texts[p.blockIndex];
+    }
+    return out;
+  });
+}
+
 /**
  * Assign issues found in a batch back to their blocks, rebased to block-relative
  * offsets. Issues that touch a separator are dropped.
