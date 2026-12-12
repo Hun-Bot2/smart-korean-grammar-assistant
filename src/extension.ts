@@ -206,7 +206,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.window.setStatusBarMessage(
         shown.length === 0
           ? `$(check) BKGA: 고칠 곳이 없습니다 · ${took}`
-          : `$(search) BKGA: ${shown.length}곳 발견 · ${groupCounts(shown)} · ${took} — Cmd/Ctrl+K G로 전체 고치기`,
+          : `$(search) BKGA: ${shown.length}곳 발견 · ${groupCounts(shown)} · ${took} — Cmd/Ctrl+K A로 전체 고치기`,
         8000
       );
     }
