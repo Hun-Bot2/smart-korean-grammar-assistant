@@ -3,6 +3,7 @@ import { BareunError, correctError } from './bareunClient';
 import { getConfig, getCustomDictionaryConfig, SeveritySetting } from './config';
 import {
   DEFAULT_BAREUN_REVISION_ENDPOINT,
+  LONG_SEND_CHARS,
   MAX_BATCH_CHARS,
   MAX_UNIT_CHARS,
   MIN_BATCH_CHARS,
@@ -287,9 +288,24 @@ export class DiagnosticsManager implements vscode.Disposable {
       blockKeys.map((k) => this.cache.get(k))
     );
 
+    // What is on screen goes first, then what is nearest to it, so the part
+    // the user is looking at is underlined first however long the document is.
+    const visible = vscode.window.visibleTextEditors
+      .filter((e) => e.document === doc)
+      .flatMap((e) => e.visibleRanges)
+      .map((r) => ({ start: doc.offsetAt(r.start), end: doc.offsetAt(r.end) }));
+    const distance = (i: number) =>
+      visible.length === 0
+        ? 0
+        : Math.min(
+            ...visible.map((v) =>
+              units[i].end < v.start ? v.start - units[i].end : units[i].start > v.end ? units[i].start - v.end : 0
+            )
+          );
     const missing = blockTexts
-      .map((t, i) => ({ t, i }))
-      .filter(({ i }) => blockIssues[i] === undefined);
+      .map((t, i) => ({ t, i, d: distance(i) }))
+      .filter(({ i }) => blockIssues[i] === undefined)
+      .sort((a, b) => a.d - b.d || a.i - b.i);
 
     const missingTexts = missing.map((m) => m.t);
     // Size requests so they all leave together: what is to be sent, spread over
@@ -310,8 +326,14 @@ export class DiagnosticsManager implements vscode.Disposable {
     if (total > 0) {
       progress?.(0, total);
     }
-    try {
-      await runQueue(batches, PARALLEL_REQUESTS, async (batch, queue) => {
+    // A long send says so, shows how far it is, and can be stopped.
+    let cancelled = false;
+    let notify: ((done: number, total: number) => void) | undefined;
+    const report = (d: number, t: number) => {
+      progress?.(d, t);
+      notify?.(d, t);
+    };
+    const send = () => runQueue(batches, PARALLEL_REQUESTS, async (batch, queue) => {
         const started = Date.now();
         try {
           const found = await correctError(endpoint.url, apiKey, batch.content, {
@@ -341,7 +363,7 @@ export class DiagnosticsManager implements vscode.Disposable {
               queue.push(half);
             }
             total += 1;
-            progress?.(done, total);
+            report(done, total);
             return;
           }
           if (slow) {
@@ -358,11 +380,47 @@ export class DiagnosticsManager implements vscode.Disposable {
           }
         }
         done += 1;
-        progress?.(done, total);
+        report(done, total);
       });
+    try {
+      if (toSend >= LONG_SEND_CHARS && total > 1) {
+        await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: 'BKGA: 바른 서버에서 검사 중', cancellable: true },
+          async (p, token) => {
+            token.onCancellationRequested(() => {
+              cancelled = true;
+              controller.abort();
+            });
+            let shown = 0;
+            notify = (d, t) => {
+              const pct = Math.round((d / t) * 100);
+              p.report({
+                increment: pct - shown,
+                message: `${d}/${t} · 찾은 곳 ${collect().length} · 화면에 보이는 부분부터`,
+              });
+              shown = pct;
+            };
+            notify(0, total);
+            await send();
+          }
+        );
+      } else {
+        await send();
+      }
     } catch (err) {
       if (this.inflight.get(key) === controller) {
         this.inflight.delete(key);
+      }
+      if (cancelled) {
+        // Stopped by the user: keep what came back (it is stored, so a rerun
+        // sends only the rest).
+        const partial = [...collect(), ...local].sort((x, y) => x.start - y.start);
+        if (doc.version === version) {
+          this.publish(doc, partial);
+        }
+        this.setState(doc.uri, { status: 'idle', version: doc.version, issues: doc.version === version ? partial : [] });
+        vscode.window.setStatusBarMessage('BKGA: 검사를 취소했습니다. 받은 부분은 표시했고, 다시 실행하면 남은 부분만 보냅니다', 5000);
+        return undefined;
       }
       if (err instanceof BareunError && err.kind === 'aborted') {
         return undefined;
