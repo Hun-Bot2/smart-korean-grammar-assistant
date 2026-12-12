@@ -1,329 +1,323 @@
 import * as vscode from 'vscode';
-import { BareunClient, BareunIssue } from './bareunClient';
-import { AnalysisState } from './status';
-import { DEFAULT_BAREUN_REVISION_ENDPOINT } from './constants';
+import { BareunError, correctError } from './bareunClient';
+import { getConfig, getCustomDictionaryConfig, SeveritySetting } from './config';
+import { DEFAULT_BAREUN_REVISION_ENDPOINT, MAX_BATCH_CHARS } from './constants';
+import { buildBatches, splitBatchIssues } from './core/batch';
+import { Issue } from './core/bareunResponse';
+import { categoryInfo } from './core/categories';
+import { validateEndpoint } from './core/endpoint';
+import { shouldIgnoreSnippet } from './core/filters';
+import { LruCache } from './core/lru';
+import { intersectsAny, segmentMarkdown } from './core/markdown';
+import { Credentials } from './credentials';
+import { DOMAIN_NAME_PATTERN } from './customDictionaryMeta';
+import { log } from './logger';
 
-type LocalModeReason = 'missingApiKey' | 'requestFailed';
+export type AnalysisStatus =
+  | 'idle'
+  | 'analyzing'
+  | 'ok'
+  | 'error'
+  | 'disabled'
+  | 'noKey'
+  | 'tooLarge';
 
-export type StatusCallback = (state: AnalysisState, issueCount?: number) => void;
+export interface DocIssue extends Issue {
+  range: vscode.Range;
+}
 
-export class DiagnosticsManager {
-  private collection: vscode.DiagnosticCollection;
-  private statusCallback?: StatusCallback;
-  private localModeWarningReason?: LocalModeReason;
+export interface DocState {
+  status: AnalysisStatus;
+  /** Document version the issues were computed for. */
+  version: number;
+  issues: DocIssue[];
+  error?: BareunError | Error;
+}
 
-  constructor(statusCallback?: StatusCallback) {
-    this.collection = vscode.languages.createDiagnosticCollection('bkga');
-    this.statusCallback = statusCallback;
-  }
+export const DIAGNOSTIC_SOURCE = 'BKGA';
 
-  dispose() {
-    this.collection.clear();
+const SUPPORTED_SCHEMES = new Set(['file', 'untitled']);
+
+export class DiagnosticsManager implements vscode.Disposable {
+  private readonly collection = vscode.languages.createDiagnosticCollection('bkga');
+  private readonly issueByDiagnostic = new WeakMap<vscode.Diagnostic, DocIssue>();
+  private readonly states = new Map<string, DocState>();
+  private readonly inflight = new Map<string, AbortController>();
+  /** Block text → block-relative issues. Unchanged paragraphs are never re-sent. */
+  private readonly cache = new LruCache<string, Issue[]>(3000);
+  private readonly emitter = new vscode.EventEmitter<vscode.Uri>();
+  private notifiedError: string | undefined;
+  readonly onDidChangeState = this.emitter.event;
+
+  constructor(private readonly credentials: Credentials) {}
+
+  dispose(): void {
+    this.inflight.forEach((c) => c.abort());
     this.collection.dispose();
+    this.emitter.dispose();
   }
 
-  /**
-   * Get diagnostics for a specific document URI
-   */
-  getDiagnostics(uri: vscode.Uri): readonly vscode.Diagnostic[] {
-    return this.collection.get(uri) || [];
-  }
-
-  clearDiagnostics(uri: vscode.Uri) {
-    this.collection.delete(uri);
-  }
-
-  async analyzeDocument(doc: vscode.TextDocument) {
-    if (!vscode.workspace.getConfiguration().get('bkga.enabled')) {
-      this.collection.delete(doc.uri);
-      this.statusCallback?.('idle');
-      return;
-    }
-
-    this.statusCallback?.('analyzing');
-
-    const config = vscode.workspace.getConfiguration();
-    const configuredEndpoint = config.get<string>('bkga.bareun.endpoint')?.trim() || '';
-    const endpoint = configuredEndpoint || DEFAULT_BAREUN_REVISION_ENDPOINT;
-    const apiKey = config.get<string>('bkga.bareun.apiKey')?.trim() || undefined;
-    const ignoreEnglishInMarkdown = config.get<boolean>('bkga.ignoreEnglishInMarkdown', true);
-    const docVersion = doc.version;
-    const fullText = doc.getText();
-
-    let issues: BareunIssue[] = [];
-    let usedBareun = false;
-    let fallbackReason: LocalModeReason | undefined;
-    if (apiKey) {
-      try {
-        issues = await BareunClient.analyze(endpoint, apiKey, fullText);
-        usedBareun = true;
-      } catch (err) {
-        fallbackReason = 'requestFailed';
-        issues = this.localHeuristics(fullText);
-      }
-    } else {
-      fallbackReason = 'missingApiKey';
-      issues = this.localHeuristics(fullText);
-    }
-
-    if (fallbackReason) {
-      this.notifyLocalMode(fallbackReason);
-    } else {
-      this.clearLocalModeWarning();
-    }
-
-    if (doc.isClosed || doc.version !== docVersion) {
-      return;
-    }
-
-    // Markdown inline/code fences often contain commands or English.
-    // Skip diagnostics that overlap these ranges to avoid false positives.
-    const inlineCodeOffsets =
-      doc.languageId === 'markdown' ? this.computeInlineCodeOffsets(fullText) : [];
-
-    const diagnostics: vscode.Diagnostic[] = issues
-      .map((iss) => {
-        if (
-          doc.languageId === 'markdown' &&
-          this.intersectsInlineCode(iss.start, iss.end, inlineCodeOffsets)
-        ) {
-          return null;
-        }
-
-        const startPos = doc.positionAt(iss.start);
-        const endPos = doc.positionAt(iss.end);
-        const range = new vscode.Range(startPos, endPos);
-        const snippet = doc.getText(range);
-        const category = this.extractCategory(iss.message);
-
-        if (
-          doc.languageId === 'markdown' &&
-          this.shouldIgnoreSnippet(snippet, category, ignoreEnglishInMarkdown)
-        ) {
-          return null;
-        }
-
-        const diag = new vscode.Diagnostic(range, iss.message, this.mapSeverity(iss.severity));
-        diag.source = 'BKGA';
-        
-        // Set diagnostic tags based on error category for color coding
-        diag.code = category;
-        
-        if (iss.suggestion) {
-          (diag as any).suggestion = iss.suggestion;
-        }
-        return diag;
-      })
-      .filter((diag): diag is vscode.Diagnostic => Boolean(diag));
-
-    this.collection.set(doc.uri, diagnostics);
-    const finalState: AnalysisState = usedBareun ? 'success' : 'fallback';
-    this.statusCallback?.(finalState, diagnostics.length);
-  }
-
-  private mapSeverity(s?: string): vscode.DiagnosticSeverity {
-    switch (s) {
-      case 'error':
-        return vscode.DiagnosticSeverity.Error;
-      case 'info':
-        return vscode.DiagnosticSeverity.Information;
-      default:
-        return vscode.DiagnosticSeverity.Warning;
-    }
-  }
-
-  private extractCategory(message: string): string {
-    // Extract category from Bareun API message format: "CATEGORY: text"
-    const match = message.match(/^([A-Z_]+):/);
-    return match ? match[1] : 'UNKNOWN';
-  }
-
-  // Very small heuristic checks for Korean spacing/typos to provide offline behavior
-  private localHeuristics(text: string): BareunIssue[] {
-    const issues: BareunIssue[] = [];
-
-    // double spaces
-    const doubleSpace = / {2,}/g;
-    let m: RegExpExecArray | null;
-    while ((m = doubleSpace.exec(text))) {
-      issues.push({ start: m.index, end: m.index + m[0].length, message: '여분의 공백이 있습니다.', suggestion: ' ', severity: 'warning' });
-    }
-
-    // trailing space at end of lines
-    const lines = text.split(/\r?\n/);
-    let pos = 0;
-    for (const line of lines) {
-      if (line.endsWith(' ')) {
-        const trimmedLength = line.trimEnd().length;
-        const start = pos + trimmedLength;
-        issues.push({
-          start,
-          end: pos + line.length,
-          message: '행 끝에 불필요한 공백이 있습니다.',
-          suggestion: '',
-          severity: 'info',
-        });
-      }
-      pos += line.length + 1; // + newline
-    }
-
-    return issues;
-  }
-
-  private computeInlineCodeOffsets(text: string): Array<{ start: number; end: number }> {
-    const spans: Array<{ start: number; end: number }> = [];
-    let i = 0;
-
-    while (i < text.length) {
-      if (text[i] !== '`') {
-        i++;
-        continue;
-      }
-
-      let fenceLen = 1;
-      while (i + fenceLen < text.length && text[i + fenceLen] === '`') {
-        fenceLen++;
-      }
-
-      const fence = '`'.repeat(fenceLen);
-      const contentStart = i;
-      i += fenceLen;
-      const closing = text.indexOf(fence, i);
-      if (closing === -1) {
-        break;
-      }
-
-      spans.push({ start: contentStart, end: closing + fenceLen });
-      i = closing + fenceLen;
-    }
-
-    return spans;
-  }
-
-  private intersectsInlineCode(
-    start: number,
-    end: number,
-    spans: Array<{ start: number; end: number }>
-  ): boolean {
-    if (!spans.length) {
+  shouldAnalyze(doc: vscode.TextDocument): boolean {
+    if (doc.languageId !== 'markdown' || !SUPPORTED_SCHEMES.has(doc.uri.scheme)) {
       return false;
     }
-    return spans.some((span) => Math.max(span.start, start) < Math.min(span.end, end));
-  }
-
-  private shouldIgnoreSnippet(snippet: string, category: string, ignoreEnglish: boolean): boolean {
-    if (!snippet) {
+    if (doc.uri.scheme === 'untitled') {
       return true;
     }
-
-    const trimmed = snippet.trim();
-    if (!trimmed) {
+    const { includePaths } = getConfig(doc.uri);
+    if (includePaths.length === 0) {
       return true;
     }
-
-    if (ignoreEnglish && this.isLikelyEnglish(trimmed)) {
-      return true;
-    }
-
-    if (this.containsUrlOrEmail(trimmed) || this.containsMarkdownLink(trimmed)) {
-      return true;
-    }
-
-    if (this.containsParentheticalList(trimmed)) {
-      return true;
-    }
-
-    if (category === 'SPACING') {
-      if (
-        this.containsShortcutPattern(trimmed) ||
-        this.containsHangulCommaRun(trimmed) ||
-        this.containsAllCapsAscii(trimmed)
-      ) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  private isLikelyEnglish(text: string): boolean {
-    if (!text) {
-      return false;
-    }
-    const cleaned = text.replace(/[`*_#>~.,!?'"()\[\]{}:;+\-=\\/0-9\s]/g, '');
-    if (!cleaned) {
-      return false;
-    }
-    const hasHangul = /[가-힣]/.test(cleaned);
-    if (hasHangul) {
-      return false;
-    }
-    const latinOnly = cleaned.replace(/[^A-Za-z]/g, '');
-    return latinOnly.length > 0;
-  }
-
-  private containsShortcutPattern(text: string): boolean {
-    const shortcutRegex = /\b(?:cmd|ctrl|shift|alt|option|enter|esc|tab|space|backspace|delete|del)\b/i;
-    if (!shortcutRegex.test(text)) {
-      return false;
-    }
-    return /\+/.test(text) || /[\(\[]/.test(text);
-  }
-
-  private containsMarkdownLink(text: string): boolean {
-    return /\[[^\]]+\]\([^)]+\)/.test(text);
-  }
-
-  private containsUrlOrEmail(text: string): boolean {
-    if (/https?:\/\/\S+/i.test(text)) {
-      return true;
-    }
-    return /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(text);
-  }
-
-  private containsHangulCommaRun(text: string): boolean {
-    return /[가-힣],[가-힣]/.test(text);
-  }
-
-  private containsAllCapsAscii(text: string): boolean {
-    return /\b[A-Z0-9]{3,}\b/.test(text);
-  }
-
-  private containsParentheticalList(text: string): boolean {
-    const match = /\(([^)]+)\)/.exec(text);
-    if (!match) {
-      return false;
-    }
-    const inner = match[1];
-    if (!/[가-힣]/.test(inner)) {
-      return false;
-    }
-    const parts = inner.split(',').map((part) => part.trim()).filter(Boolean);
-    if (parts.length < 2) {
-      return false;
-    }
-    const validPart = /^[가-힣0-9\s·\-]+$/;
-    return parts.every((part) => validPart.test(part));
-  }
-
-  private notifyLocalMode(reason: LocalModeReason) {
-    if (this.localModeWarningReason === reason) {
-      return;
-    }
-    this.localModeWarningReason = reason;
-    const action = '설정 열기';
-    const message =
-      reason === 'missingApiKey'
-        ? 'BKGA: Bareun API 키가 설정되지 않아 로컬 검사만 수행 중입니다.'
-        : 'BKGA: Bareun API 호출에 실패하여 로컬 검사만 수행 중입니다. API 키/엔드포인트를 확인하세요.';
-    vscode.window.showWarningMessage(message, action).then((selection) => {
-      if (selection === action) {
-        vscode.commands.executeCommand('bkga.openSettings');
-      }
+    const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+    return includePaths.some((pattern) => {
+      const glob = folder ? new vscode.RelativePattern(folder, pattern) : pattern;
+      return vscode.languages.match({ pattern: glob, language: 'markdown' }, doc) > 0;
     });
   }
 
-  private clearLocalModeWarning() {
-    this.localModeWarningReason = undefined;
+  getState(uri: vscode.Uri): DocState | undefined {
+    return this.states.get(uri.toString());
+  }
+
+  getIssue(diagnostic: vscode.Diagnostic): DocIssue | undefined {
+    return this.issueByDiagnostic.get(diagnostic);
+  }
+
+  getDiagnostics(uri: vscode.Uri): readonly vscode.Diagnostic[] {
+    return this.collection.get(uri) ?? [];
+  }
+
+  clear(uri: vscode.Uri): void {
+    const key = uri.toString();
+    this.inflight.get(key)?.abort();
+    this.inflight.delete(key);
+    this.collection.delete(uri);
+    if (this.states.delete(key)) {
+      this.emitter.fire(uri);
+    }
+  }
+
+  invalidateCache(): void {
+    this.cache.clear();
+  }
+
+  private setState(uri: vscode.Uri, state: DocState): void {
+    this.states.set(uri.toString(), state);
+    this.emitter.fire(uri);
+  }
+
+  /** Re-render diagnostics from the last result without calling the API. */
+  refilter(doc: vscode.TextDocument): void {
+    const state = this.getState(doc.uri);
+    if (state?.status === 'ok' && state.version === doc.version) {
+      this.publish(doc, state.issues);
+    }
+  }
+
+  async analyze(doc: vscode.TextDocument): Promise<DocState | undefined> {
+    const key = doc.uri.toString();
+    const config = getConfig(doc.uri);
+    const version = doc.version;
+
+    if (!config.enabled || !this.shouldAnalyze(doc)) {
+      this.collection.delete(doc.uri);
+      this.setState(doc.uri, { status: 'disabled', version, issues: [] });
+      return this.getState(doc.uri);
+    }
+
+    const apiKey = await this.credentials.getApiKey();
+    if (!apiKey) {
+      this.collection.delete(doc.uri);
+      this.setState(doc.uri, { status: 'noKey', version, issues: [] });
+      return this.getState(doc.uri);
+    }
+
+    const endpoint = validateEndpoint(config.endpoint, DEFAULT_BAREUN_REVISION_ENDPOINT);
+    if (!endpoint.ok) {
+      const error = new Error(endpoint.reason);
+      this.collection.delete(doc.uri);
+      this.setState(doc.uri, { status: 'error', version, issues: [], error });
+      this.notifyError('endpoint', endpoint.reason);
+      return this.getState(doc.uri);
+    }
+
+    const text = doc.getText();
+    if (text.length > config.maxDocumentLength) {
+      this.collection.delete(doc.uri);
+      this.setState(doc.uri, { status: 'tooLarge', version, issues: [] });
+      return this.getState(doc.uri);
+    }
+
+    this.inflight.get(key)?.abort();
+    const controller = new AbortController();
+    this.inflight.set(key, controller);
+
+    const previous = this.getState(doc.uri);
+    this.setState(doc.uri, {
+      status: 'analyzing',
+      version: previous?.version ?? version,
+      issues: previous?.issues ?? [],
+    });
+
+    const dict = getCustomDictionaryConfig();
+    const dictNames =
+      dict.enabled && DOMAIN_NAME_PATTERN.test(dict.domainName) ? [dict.domainName] : [];
+    const cachePrefix = `${endpoint.url}\u0000${dictNames.join(',')}\u0000`;
+
+    const segmentation = segmentMarkdown(text);
+    const blockTexts = segmentation.blocks.map((b) => text.slice(b.start, b.end));
+    const blockIssues: (Issue[] | undefined)[] = blockTexts.map((t) =>
+      this.cache.get(cachePrefix + t)
+    );
+
+    const missing = blockTexts
+      .map((t, i) => ({ t, i }))
+      .filter(({ i }) => blockIssues[i] === undefined);
+
+    try {
+      for (const batch of buildBatches(
+        missing.map((m) => m.t),
+        MAX_BATCH_CHARS
+      )) {
+        const found = await correctError(endpoint.url, apiKey, batch.content, {
+          customDictNames: dictNames,
+          signal: controller.signal,
+        });
+        for (const [missingIndex, issues] of splitBatchIssues(batch, found)) {
+          const { t, i } = missing[missingIndex];
+          this.cache.set(cachePrefix + t, issues);
+          blockIssues[i] = issues;
+        }
+      }
+    } catch (err) {
+      if (this.inflight.get(key) === controller) {
+        this.inflight.delete(key);
+      }
+      if (err instanceof BareunError && err.kind === 'aborted') {
+        return undefined;
+      }
+      const error = err instanceof Error ? err : new Error(String(err));
+      log.error(`Analysis failed: ${error.message}`);
+      this.setState(doc.uri, {
+        status: 'error',
+        version: previous?.version ?? version,
+        issues: previous?.issues ?? [],
+        error,
+      });
+      this.notifyError(err instanceof BareunError ? err.kind : 'unknown', error.message);
+      return this.getState(doc.uri);
+    }
+
+    if (this.inflight.get(key) === controller) {
+      this.inflight.delete(key);
+    }
+    if (controller.signal.aborted || doc.isClosed || doc.version !== version) {
+      // A newer analysis owns this document now.
+      return undefined;
+    }
+
+    const issues: DocIssue[] = [];
+    segmentation.blocks.forEach((block, i) => {
+      for (const rel of blockIssues[i] ?? []) {
+        const start = block.start + rel.start;
+        const end = block.start + rel.end;
+        if (intersectsAny(start, end, segmentation.excluded)) {
+          continue;
+        }
+        issues.push({
+          ...rel,
+          start,
+          end,
+          range: new vscode.Range(doc.positionAt(start), doc.positionAt(end)),
+        });
+      }
+    });
+
+    this.notifiedError = undefined;
+    const state: DocState = { status: 'ok', version, issues };
+    this.publish(doc, issues);
+    this.setState(doc.uri, state);
+    return state;
+  }
+
+  private publish(doc: vscode.TextDocument, issues: readonly DocIssue[]): void {
+    const config = getConfig(doc.uri);
+    const ignore = new Set(config.ignoreWords.map((w) => w.trim()).filter(Boolean));
+    const diagnostics: vscode.Diagnostic[] = [];
+
+    for (const issue of issues) {
+      if (ignore.has(issue.original.trim())) {
+        continue;
+      }
+      if (
+        shouldIgnoreSnippet(issue.original, issue.category, {
+          ignoreEnglish: config.ignoreEnglish,
+        })
+      ) {
+        continue;
+      }
+      const info = categoryInfo(issue.category);
+      const diag = new vscode.Diagnostic(
+        issue.range,
+        diagnosticMessage(issue, info.label),
+        severityFor(config.severity, info.group)
+      );
+      diag.source = DIAGNOSTIC_SOURCE;
+      diag.code = info.label;
+      this.issueByDiagnostic.set(diag, issue);
+      diagnostics.push(diag);
+    }
+    this.collection.set(doc.uri, diagnostics);
+  }
+
+  private notifyError(kind: string, message: string): void {
+    if (this.notifiedError === kind) {
+      return;
+    }
+    this.notifiedError = kind;
+    if (kind === 'auth') {
+      const action = 'API 키 다시 설정';
+      vscode.window
+        .showErrorMessage(`BKGA: ${message} 키를 확인해 주세요.`, action)
+        .then((choice) => {
+          if (choice === action) {
+            vscode.commands.executeCommand('bkga.setApiKey');
+          }
+        });
+      return;
+    }
+    const action = '로그 보기';
+    vscode.window.showWarningMessage(`BKGA: ${message}`, action).then((choice) => {
+      if (choice === action) {
+        log.show();
+      }
+    });
+  }
+}
+
+export function diagnosticMessage(issue: Issue, label: string): string {
+  const flat = (s: string) => s.replace(/\s*\r?\n\s*/g, ' ');
+  const head = `[${label}] '${flat(issue.original)}' → '${flat(issue.suggestions[0] ?? '')}'`;
+  return issue.help?.comment ? `${head}\n${issue.help.comment}` : head;
+}
+
+function severityFor(
+  setting: SeveritySetting,
+  group: ReturnType<typeof categoryInfo>['group']
+): vscode.DiagnosticSeverity {
+  switch (setting) {
+    case 'error':
+      return vscode.DiagnosticSeverity.Error;
+    case 'warning':
+      return vscode.DiagnosticSeverity.Warning;
+    case 'information':
+      return vscode.DiagnosticSeverity.Information;
+    case 'hint':
+      return vscode.DiagnosticSeverity.Hint;
+    default:
+      // Prose suggestions are not build errors: only clear spelling mistakes warn.
+      return group === 'spelling'
+        ? vscode.DiagnosticSeverity.Warning
+        : vscode.DiagnosticSeverity.Information;
   }
 }

@@ -4,6 +4,45 @@ All notable changes to the Smart Korean Grammar Assistant extension will be docu
 
 Smart Korean Grammar Assistant 확장 프로그램의 모든 주요 변경 사항이 이 파일에 기록됩니다.
 
+## [1.1.0] - 2026-12-12
+
+### Security | 보안
+- TLS 인증서 검증을 다시 켰습니다. v1.0.x는 `rejectUnauthorized: false`로 API 키와 문서를 중간자 공격에 노출하고 있었습니다 (1.0.0 변경 기록과 달리 실제로는 제거되지 않았음).
+- API 키를 `settings.json`에서 VS Code SecretStorage로 옮겼습니다. 기존 키는 처음 실행할 때 자동으로 옮긴 뒤 설정에서 지웁니다.
+- `bkga.bareun.endpoint`와 `bkga.customDictionary.endpoint`를 사용자 설정 전용(`application` scope)으로 바꾸고 https만 허용합니다. 악성 저장소의 `.vscode/settings.json`이 API 키를 다른 서버로 보내게 만들 수 있던 문제를 막았습니다.
+- 리디렉션을 따라가지 않아 `api-key` 헤더가 다른 호스트로 전달되지 않습니다.
+- 호버의 trusted Markdown을 BKGA 명령만 실행할 수 있도록 제한하고, 문서·서버에서 온 텍스트를 모두 이스케이프합니다.
+- 사용자 사전 웹뷰에 CSP를 넣고 HTML을 이스케이프합니다.
+- 로그에 문서 내용과 응답 본문을 남기지 않습니다.
+- Workspace Trust를 지원합니다. 제한 모드에서는 워크스페이스의 사용자 사전 설정을 무시합니다.
+
+### Fixed | 수정
+- 이모지 등이 있는 문서에서 밑줄과 수정 위치가 어긋나던 문제(UTF-32/UTF-16 오프셋 불일치). 선택 영역 수정이 엉뚱한 텍스트를 바꿀 수 있었습니다.
+- 사용자 사전이 검사에 적용되지 않던 문제: 이제 `custom_dict_names`를 함께 보냅니다.
+- 실제 바른 카테고리(`GRAMMER`, `WORD`, `TYPO`, `SPACING`, `STANDARD`, `FOREIGN_WORD`, `CONFUSABLE_WORDS`, `SENTENCE`, `CONFIRM`)에 맞게 분류를 고쳤습니다. 오탈자가 호버에서 "기타"로 보이던 문제도 함께 해결했습니다.
+- 여러 문서를 편집하면 디바운스 타이머가 서로를 취소하던 문제.
+- 워크스페이스 밖에서 연 Markdown 파일과 제목 없는 문서가 검사되지 않던 문제.
+- git diff 등 가상 문서까지 API로 보내던 문제.
+- 글자색을 바꾸는 장식과 기본 밑줄이 겹쳐 두 번 표시되던 문제.
+
+### Changed | 변경
+- 타이핑할 때마다 문서 전체를 보내지 않고, 바뀐 문단만 보내며 나머지는 캐시를 씁니다. 이전 요청은 취소됩니다.
+- 코드 블록, front matter, `$$` 수식, HTML 주석은 전송하지 않습니다.
+- 호버에 바른의 교정 이유와 근거 규정, 여러 수정 후보, 수정/무시/사전 추가 버튼을 표시합니다. 밑줄이 없는 단어에는 호버를 띄우지 않습니다.
+- 빠른 수정 제목을 `'되요' → '돼요'(으)로 수정`처럼 바꾸고, "무시하기", "사용자 사전에 추가…", "모든 제안 검토"를 추가했습니다.
+- 선택 영역/문서 일괄 수정은 목록으로 먼저 보여 주고 선택한 것만 적용합니다.
+- 기본 심각도: 맞춤법·오탈자는 경고, 나머지는 정보 (`bkga.severity`).
+- 상태 표시줄은 현재 문서 기준으로 표시하고 분류별 개수를 툴팁에 보여 줍니다.
+- 개요 눈금자에 색각 이상에도 구분되는 분류별 색을 표시합니다.
+- 시작 안내(Walkthrough), `BKGA: API 키 설정/삭제` 명령, `bkga.ignoreWords`, `bkga.maxDocumentLength` 설정을 추가했습니다.
+- "분석을 시작합니다" 같은 방해형 알림을 상태 표시줄 메시지로 바꿨습니다.
+
+### Removed | 제거
+- API 키가 없을 때의 로컬 휴리스틱(이중 공백, 행 끝 공백 경고). Markdown에서 행 끝 공백 두 칸은 줄바꿈 문법이라 오탐이었습니다.
+
+### Requirements | 요구 사항
+- VS Code 1.85 이상.
+
 ## [1.0.0] - 2025-11-03
 
 ### Added | 추가됨

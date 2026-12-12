@@ -1,78 +1,43 @@
 import * as vscode from 'vscode';
+import { CategoryGroup, categoryInfo, GROUP_COLOR_ID } from './core/categories';
+import { DocIssue } from './diagnostics';
 
-// Decoration types for different error categories
-export const decorationTypes = {
-  spelling: vscode.window.createTextEditorDecorationType({
-    textDecoration: 'underline wavy',
-    color: new vscode.ThemeColor('bkga.spelling'),
-  }),
-  spacing: vscode.window.createTextEditorDecorationType({
-    textDecoration: 'underline wavy',
-    color: new vscode.ThemeColor('bkga.spacing'),
-  }),
-  standard: vscode.window.createTextEditorDecorationType({
-    textDecoration: 'underline wavy',
-    color: new vscode.ThemeColor('bkga.standard'),
-  }),
-  statistical: vscode.window.createTextEditorDecorationType({
-    textDecoration: 'underline wavy',
-    color: new vscode.ThemeColor('bkga.statistical'),
-  }),
-  default: vscode.window.createTextEditorDecorationType({
-    textDecoration: 'underline wavy',
-    color: new vscode.ThemeColor('editorError.foreground'),
-  }),
-};
+/**
+ * The underline itself is VS Code's native diagnostic squiggle (theme-aware and
+ * screen-reader accessible). Category colour goes to the overview ruler so the
+ * whole document can be scanned at a glance; colour is never the only cue, since
+ * the category label is always in the message and the hover.
+ */
+const GROUPS: CategoryGroup[] = ['spelling', 'spacing', 'vocabulary', 'other'];
 
-// Map Bareun API category codes to decoration types
-export function getCategoryDecorationType(category: string): vscode.TextEditorDecorationType {
-  const normalized = (category || '').toUpperCase();
+const decorationTypes = new Map<CategoryGroup, vscode.TextEditorDecorationType>(
+  GROUPS.map((group) => [
+    group,
+    vscode.window.createTextEditorDecorationType({
+      overviewRulerColor: new vscode.ThemeColor(GROUP_COLOR_ID[group]),
+      overviewRulerLane: vscode.OverviewRulerLane.Right,
+    }),
+  ])
+);
 
-  if (normalized.includes('맞춤법') || normalized.includes('SPELLING') || normalized.includes('TYPO')) {
-    return decorationTypes.spelling;
+export function applyDecorations(editor: vscode.TextEditor, issues: readonly DocIssue[]): void {
+  const ranges = new Map<CategoryGroup, vscode.Range[]>(GROUPS.map((g) => [g, []]));
+  for (const issue of issues) {
+    ranges.get(categoryInfo(issue.category).group)!.push(issue.range);
   }
-  if (normalized.includes('띄어쓰기') || normalized.includes('SPACING')) {
-    return decorationTypes.spacing;
+  for (const [group, type] of decorationTypes) {
+    editor.setDecorations(type, ranges.get(group)!);
   }
-  if (normalized.includes('표준어') || normalized.includes('STANDARD')) {
-    return decorationTypes.standard;
-  }
-  if (normalized.includes('통계') || normalized.includes('STATISTICAL')) {
-    return decorationTypes.statistical;
-  }
-  return decorationTypes.default;
 }
 
-// Apply decorations to editor based on diagnostics
-export function applyDecorations(editor: vscode.TextEditor, diagnostics: readonly vscode.Diagnostic[]) {
-  const decorationMap = new Map<vscode.TextEditorDecorationType, vscode.Range[]>();
-
-  Object.values(decorationTypes).forEach((type) => {
-    decorationMap.set(type, []);
-  });
-
-  diagnostics.forEach((diag) => {
-    if (diag.source !== 'BKGA') {
-      return;
-    }
-    const category = typeof diag.code === 'string' ? diag.code : '';
-    const decorationType = getCategoryDecorationType(category);
-    decorationMap.get(decorationType)?.push(diag.range);
-  });
-
-  decorationMap.forEach((ranges, decorationType) => {
-    editor.setDecorations(decorationType, ranges);
-  });
-}
-
-// Clear all decorations from editor
-export function clearDecorations(editor: vscode.TextEditor) {
-  Object.values(decorationTypes).forEach((type) => {
+export function clearDecorations(editor: vscode.TextEditor): void {
+  for (const type of decorationTypes.values()) {
     editor.setDecorations(type, []);
-  });
+  }
 }
 
-// Dispose all decoration types (call on extension deactivation)
-export function disposeDecorations() {
-  Object.values(decorationTypes).forEach((type) => type.dispose());
+export function disposeDecorations(): void {
+  for (const type of decorationTypes.values()) {
+    type.dispose();
+  }
 }

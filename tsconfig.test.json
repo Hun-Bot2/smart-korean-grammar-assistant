@@ -2,11 +2,17 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "commonjs",
-    "types": ["mocha", "node"]
+    "types": [
+      "mocha",
+      "node"
+    ],
+    "rootDir": ".",
+    "noEmit": true
   },
   "include": [
-    "tests/**/*",
-    "src/**/*"
+    "tests/unit/**/*",
+    "src/core/**/*",
+    "src/customDictionaryMeta.ts"
   ],
   "ts-node": {
     "transpileOnly": true,

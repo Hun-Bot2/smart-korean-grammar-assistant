@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "tests/integration",
+    "outDir": "out-test/integration",
+    "types": ["mocha", "node"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["tests/integration/**/*"]
+}

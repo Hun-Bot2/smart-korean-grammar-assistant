@@ -57,3 +57,5 @@ Temp.md
 foqn.md
 .specify/
 .vscode/settings.json
+out-test/
+.vscode-test/
