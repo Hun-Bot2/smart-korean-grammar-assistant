@@ -34,8 +34,13 @@ Smart Korean Grammar Assistant 확장 프로그램의 모든 주요 변경 사�
 - 기본 심각도: 맞춤법·오탈자는 경고, 나머지는 정보 (`bkga.severity`).
 - 상태 표시줄은 현재 문서 기준으로 표시하고 분류별 개수를 툴팁에 보여 줍니다.
 - 개요 눈금자에 색각 이상에도 구분되는 분류별 색을 표시합니다.
-- 시작 안내(Walkthrough), `BKGA: API 키 설정/삭제` 명령, `bkga.ignoreWords`, `bkga.maxDocumentLength` 설정을 추가했습니다.
+- 시작 안내(Walkthrough)와 `BKGA: 시작 안내 열기`, `BKGA: API 키 설정/삭제` 명령, `bkga.ignoreWords`, `bkga.maxDocumentLength` 설정을 추가했습니다.
 - "분석을 시작합니다" 같은 방해형 알림을 상태 표시줄 메시지로 바꿨습니다.
+
+### Docs | 문서
+- README, 마켓플레이스 소개, 라이선스(GitHub 인식용 표준 MIT 형식)를 새로 정리했습니다.
+- 표시 이름을 "바른 한국어 맞춤법 검사기 (BKGA)"로 바꾸고 검색 키워드를 보강했습니다.
+- 존재하지 않는 "통계적 교정" 항목을 설명에서 뺐습니다.
 
 ### Removed | 제거
 - API 키가 없을 때의 로컬 휴리스틱(이중 공백, 행 끝 공백 경고). Markdown에서 행 끝 공백 두 칸은 줄바꿈 문법이라 오탐이었습니다.

@@ -41,3 +41,4 @@ bareun_korean_grammer_checker.png
 out/**/*.map
 out-test/**
 .vscode-test/**
+docs/**
