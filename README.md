@@ -5,9 +5,9 @@
 [![CI](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**Markdown으로 쓰는 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른(Bareun)](https://bareun.ai/) AI로 검사하고, 왜 틀렸는지와 함께 바로 고칩니다.**
+**Markdown으로 쓰는 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른(Bareun)](https://bareun.ai/) AI로 검사하고, 마우스 없이 키보드로 바로 고칩니다.**
 
-![밑줄 → 호버 → 수정 → 문서 전체 검토](docs/images/hero.gif)
+![줄 옆에 보이는 수정안 → Cmd+K G . 로 고치며 다음으로 → 문서 전체 검토](docs/images/hero.gif)
 
 - **키보드만으로 고칩니다.** 커서가 있는 줄에는 수정안이 흐린 글씨로 바로 보이고(`되요 → 돼요`), `Cmd+K` → `G` → `.`을 누를 때마다 고치고 다음 문제로 넘어갑니다. 마우스를 올릴 필요가 없습니다.
 - **한/영 전환 실수도 잡습니다.** `안녕gktpdy`처럼 영문 자판으로 친 한국어를 찾아 `하세요`로 바꿔 줍니다. 이 기능은 내 컴퓨터에서만 동작해서 API 키가 없어도 됩니다.
@@ -26,8 +26,6 @@
 
 설치하면 시작 안내가 열립니다. 다시 보려면 `Cmd/Ctrl+Shift+P` → **BKGA: 시작 안내 열기**를 실행하세요.
 
-![API 키 입력](docs/images/apikey.png)
-
 ---
 
 ## 고치는 방법
@@ -35,6 +33,8 @@
 BKGA 단축키는 모두 **`Cmd+K`(Windows/Linux는 `Ctrl+K`)를 누르고 손을 뗀 뒤 `G`, 그다음 기능 키**를 누릅니다. 다른 확장이나 OS 단축키와 겹치지 않게 하려고 이렇게 묶었습니다.
 
 ### 키보드로 하나씩 (추천)
+
+![커서가 있는 줄의 흐린 수정안과 분류별 배경색](docs/images/inline.png)
 
 1. 커서가 있는 줄에는 문제 옆에 수정안이 흐린 글씨로 보입니다: `설치하면 되요.` *→ 돼요.*
 2. `Cmd+K` → `G` → `.` : 커서 위치의 문제를 고치고 다음 문제로 갑니다. 커서 위치에 문제가 없으면 다음 문제로 먼저 이동합니다.
@@ -48,17 +48,17 @@ BKGA 단축키는 모두 **`Cmd+K`(Windows/Linux는 `Ctrl+K`)를 누르고 손�
 | 선택한 부분 | 텍스트 선택 → `Cmd+K` → `G` → `F` |
 | 문서 전체 | `Cmd+K` → `G` → `Shift+F` |
 
+### 한/영 전환 실수
+
+영문 자판 상태로 친 한국어(`안녕gktpdy`)를 두벌식 기준으로 풀어 `하세요`를 제안합니다. 바른 서버로 보내지 않고 내 컴퓨터에서만 검사하므로 API 키가 없어도 동작합니다. 영어 단어, 코드 식별자, 경로, URL은 건드리지 않습니다.
+
+![한/영 전환 실수 감지](docs/images/keyboard-slip.png)
+
 ### 마우스로
 
 밑줄에 마우스를 올리면 분류, 바뀌는 글자(빨강 → 초록), 근거 규정이 나오고 **수정·무시·사전 추가**를 클릭할 수 있습니다. VS Code 기본 빠른 수정(`Cmd/Ctrl + .`)도 같은 메뉴를 보여 줍니다.
 
 ![호버](docs/images/hover.png)
-
-### 빠른 수정 (`Cmd/Ctrl + .`)
-
-바꿀 내용이 메뉴 제목에 그대로 보입니다. 후보가 여러 개면 모두 보여 줍니다.
-
-![빠른 수정](docs/images/quickfix.png)
 
 ### 문서 전체 검토
 

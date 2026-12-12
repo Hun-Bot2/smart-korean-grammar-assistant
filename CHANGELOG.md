@@ -1,10 +1,12 @@
 # Changelog | 변경 사항
 
-All notable changes to the Smart Korean Grammar Assistant extension will be documented in this file.
+All notable changes to BKGA (Bareun Korean Grammar Assistant) will be documented in this file.
 
-Smart Korean Grammar Assistant 확장 프로그램의 모든 주요 변경 사항이 이 파일에 기록됩니다.
+바른 한국어 맞춤법 검사기(BKGA)의 모든 주요 변경 사항이 이 파일에 기록됩니다.
 
 ## [1.1.0] - 2026-12-12
+
+**요약:** 수정안이 줄 옆에 바로 보이고 키보드만으로 고칩니다(`Cmd/Ctrl+K` → `G` → `.`). 한/영 전환 실수를 잡고, 분류별 색으로 문제 종류를 한눈에 구분합니다. API 키는 OS 보안 저장소로 옮겼고, 바른이 제공하는 이유와 근거 규정을 함께 보여 줍니다.
 
 ### Security | 보안
 - TLS 인증서 검증을 다시 켰습니다. v1.0.x는 `rejectUnauthorized: false`로 API 키와 문서를 중간자 공격에 노출하고 있었습니다 (1.0.0 변경 기록과 달리 실제로는 제거되지 않았음).

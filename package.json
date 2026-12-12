@@ -6,7 +6,7 @@
   "engines": {
     "vscode": "^1.85.0"
   },
-  "description": "Markdown 문서의 맞춤법·띄어쓰기·표준어를 바른(Bareun) AI로 검사하고, 이유와 함께 한 번에 고칩니다. Korean spell & grammar checker for Markdown.",
+  "description": "Markdown 한국어 글의 맞춤법·띄어쓰기·표준어를 바른(Bareun) AI로 검사합니다. 수정안이 줄 옆에 바로 보이고 키보드만으로 고치며, 한/영 전환 실수(gktpdy → 하세요)도 잡습니다. Korean spell & grammar checker for Markdown.",
   "main": "./out/extension.js",
   "icon": "BKGA-Small.png",
   "galleryBanner": {
@@ -636,7 +636,11 @@
     "bareun",
     "바른",
     "hangul",
-    "writing"
+    "writing",
+    "오타",
+    "한영전환",
+    "typo",
+    "korean-keyboard"
   ],
   "repository": {
     "type": "git",
