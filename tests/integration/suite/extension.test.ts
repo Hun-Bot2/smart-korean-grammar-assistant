@@ -175,4 +175,29 @@ describe('BKGA in a real extension host', () => {
     });
     assert.strictEqual(reqs[reqs.length - 1].apiKey, 'it-test-key-0002');
   });
+
+  it('flags Korean typed in English mode and fixes it from the keyboard', async () => {
+    const line = doc.lineCount;
+    await editor.edit((e) => e.insert(new vscode.Position(line, 0), '\n안녕gktpdy 여러분\n'));
+    const slip = await waitFor(() =>
+      bkgaDiagnostics(doc.uri).find((d) => doc.getText(d.range) === 'gktpdy')
+    );
+    assert.strictEqual(slip.code, '한/영 전환');
+    assert.ok(slip.message.includes("'하세요'"), slip.message);
+
+    editor.selection = new vscode.Selection(slip.range.start, slip.range.start);
+    await vscode.commands.executeCommand('bkga.fixAtCursor');
+    assert.ok(doc.lineAt(slip.range.start.line).text.startsWith('안녕하세요 여러분'));
+  });
+
+  it('moves between issues with the keyboard', async () => {
+    editor.selection = new vscode.Selection(0, 0, 0, 0);
+    await waitFor(() => (bkgaDiagnostics(doc.uri).length > 0 ? true : undefined));
+    await vscode.commands.executeCommand('bkga.nextIssue');
+    const selected = doc.getText(editor.selection);
+    assert.ok(
+      bkgaDiagnostics(doc.uri).some((d) => doc.getText(d.range) === selected && selected.length > 0),
+      `selected '${selected}'`
+    );
+  });
 });

@@ -7,7 +7,8 @@ import { Credentials } from './credentials';
 import { CustomDictionaryService } from './customDictionary';
 import { DICT_CATEGORY_LABELS, DICT_KEYS, DictKey, isDictKey, validateDictWord } from './customDictionaryMeta';
 import { CustomDictionaryPanel } from './customDictionaryPanel';
-import { applyDecorations, clearDecorations, disposeDecorations } from './decorations';
+import { CursorActions } from './cursorActions';
+import { applyDecorations, applyInlineHints, clearDecorations, disposeDecorations } from './decorations';
 import { DiagnosticsManager } from './diagnostics';
 import { BkgaHoverProvider } from './hoverProvider';
 import { initLogger, log } from './logger';
@@ -29,6 +30,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const manager = new DiagnosticsManager(credentials);
   const dictionary = new CustomDictionaryService(credentials);
   const status = new StatusBarManager();
+  const cursor = new CursorActions(manager);
   sub(credentials, manager, dictionary, status, { dispose: disposeDecorations });
 
   // ---- rendering --------------------------------------------------------
@@ -39,13 +41,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         continue;
       }
       const state = manager.getState(editor.document.uri);
-      if (state && (state.status === 'ok' || state.status === 'analyzing' || state.status === 'error')) {
-        const shown = new Set(manager.getDiagnostics(editor.document.uri).map((d) => manager.getIssue(d)));
-        applyDecorations(
-          editor,
-          state.issues.filter((i) => shown.has(i)),
-          getConfig(editor.document.uri).highlightCategories
-        );
+      if (state && ['ok', 'analyzing', 'error', 'noKey'].includes(state.status)) {
+        const visible = cursor.issues(editor.document);
+        const cfg = getConfig(editor.document.uri);
+        applyDecorations(editor, visible, cfg.highlightCategories);
+        applyInlineHints(editor, visible, cfg.inlineSuggestions);
       } else {
         clearDecorations(editor);
       }
@@ -103,6 +103,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       render();
     }),
     vscode.window.onDidChangeVisibleTextEditors(() => render()),
+    vscode.window.onDidChangeTextEditorSelection((e) => {
+      if (e.textEditor.document.languageId === 'markdown') {
+        applyInlineHints(
+          e.textEditor,
+          cursor.issues(e.textEditor.document),
+          getConfig(e.textEditor.document.uri).inlineSuggestions
+        );
+      }
+    }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (e.contentChanges.length > 0 && e.document.languageId === 'markdown') {
         schedule(e.document);
@@ -237,6 +246,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
 
   command('bkga.applySuggestion', applySuggestion);
+
+  const withEditor = (fn: (editor: vscode.TextEditor) => unknown) => () => {
+    const editor = vscode.window.activeTextEditor;
+    return editor && editor.document.languageId === 'markdown' ? fn(editor) : undefined;
+  };
+  command('bkga.fixAtCursor', withEditor((e) => cursor.fix(e)));
+  command('bkga.nextIssue', withEditor((e) => cursor.go(e, 1)));
+  command('bkga.previousIssue', withEditor((e) => cursor.go(e, -1)));
+  command('bkga.ignoreAtCursor', withEditor((e) => cursor.ignore(e)));
+  command('bkga.addWordAtCursor', withEditor((e) => cursor.addToDictionary(e)));
 
   command('bkga.ignoreWord', async (raw: unknown) => {
     const payload = (Array.isArray(raw) ? raw[0] : raw) as { word?: unknown } | undefined;

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { categoryInfo, GROUP_COLOR_ID } from './core/categories';
-import { inlineDiff } from './core/diff';
+import { charDiff } from './core/diff';
 import { escapeMarkdown, htmlText, inlineCode } from './core/escape';
 import { CustomDictionaryService } from './customDictionary';
 import { DICT_CATEGORY_LABELS, dictionaryCandidate, stripPunctuation } from './customDictionaryMeta';
@@ -36,18 +36,18 @@ function visible(text: string): string {
   return text.length > 0 && text.trim() === '' ? '␣'.repeat(text.length) : text;
 }
 
-/** '되요.' → '돼요.' with only 되 / 돼 highlighted, in theme-aware diff colours. */
+/** Original and suggestion side by side, with only the changed characters tinted. */
 function renderChange(original: string, suggestion: string): string {
-  const d = inlineDiff(original, suggestion);
-  const del = d.removed
-    ? `<span style="background-color:${themeVar('bkga.removedBackground')};">${htmlText(visible(d.removed))}</span>`
-    : '';
-  const ins = d.added
-    ? `<span style="background-color:${themeVar('bkga.insertedBackground')};">${htmlText(visible(d.added))}</span>`
-    : '';
-  const pre = htmlText(d.prefix);
-  const suf = htmlText(d.suffix);
-  return `**${pre}${del}${suf}** &nbsp;→&nbsp; **${pre}${ins}${suf}**`;
+  const parts = charDiff(original, suggestion);
+  const paint = (text: string, colorId: string) =>
+    `<span style="background-color:${themeVar(colorId)};">${htmlText(visible(text))}</span>`;
+  const from = parts
+    .map((p) => (p.op === 'same' ? htmlText(p.text) : p.op === 'del' ? paint(p.text, 'bkga.removedBackground') : ''))
+    .join('');
+  const to = parts
+    .map((p) => (p.op === 'same' ? htmlText(p.text) : p.op === 'ins' ? paint(p.text, 'bkga.insertedBackground') : ''))
+    .join('');
+  return `**${from}** &nbsp;→&nbsp; **${to}**`;
 }
 
 /**

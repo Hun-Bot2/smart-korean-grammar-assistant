@@ -47,13 +47,51 @@ export function applyDecorations(
 }
 
 export function clearDecorations(editor: vscode.TextEditor): void {
-  for (const type of [...rulerTypes.values(), ...tintTypes.values()]) {
+  for (const type of [...rulerTypes.values(), ...tintTypes.values(), hintType]) {
     editor.setDecorations(type, []);
   }
 }
 
 export function disposeDecorations(): void {
-  for (const type of [...rulerTypes.values(), ...tintTypes.values()]) {
+  for (const type of [...rulerTypes.values(), ...tintTypes.values(), hintType]) {
     type.dispose();
   }
+}
+
+/**
+ * The suggestion written after the mistake on the cursor's line ("되요 → 돼요"),
+ * so the fix is readable without hovering. Only the current line, to keep the
+ * rest of the page quiet.
+ */
+const hintType = vscode.window.createTextEditorDecorationType({
+  after: {
+    color: new vscode.ThemeColor('editorCodeLens.foreground'),
+    fontStyle: 'italic',
+    margin: '0 0 0 0.3em',
+  },
+});
+
+export function applyInlineHints(
+  editor: vscode.TextEditor,
+  issues: readonly DocIssue[],
+  enabled: boolean
+): void {
+  if (!enabled) {
+    editor.setDecorations(hintType, []);
+    return;
+  }
+  const lines = new Set(editor.selections.map((s) => s.active.line));
+  const hints: vscode.DecorationOptions[] = [];
+  for (const issue of issues) {
+    const suggestion = issue.suggestions[0];
+    if (suggestion === undefined || !lines.has(issue.range.end.line)) {
+      continue;
+    }
+    const shown = suggestion.length > 30 ? `${suggestion.slice(0, 30)}…` : suggestion;
+    hints.push({
+      range: new vscode.Range(issue.range.end, issue.range.end),
+      renderOptions: { after: { contentText: `→ ${shown.replace(/\s/g, ' ')}` } },
+    });
+  }
+  editor.setDecorations(hintType, hints);
 }

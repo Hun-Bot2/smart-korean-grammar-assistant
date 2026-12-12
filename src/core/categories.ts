@@ -37,6 +37,8 @@ const INFO: Record<string, Omit<CategoryInfo, 'name'>> = {
   SENTENCE: { label: '문장', group: 'other' },
   CONFIRM: { label: '확인 필요', group: 'other' },
   UNKNOWN: { label: '기타', group: 'other' },
+  /** Found locally, not by Bareun: Korean typed in English keyboard mode. */
+  KEYBOARD: { label: '한/영 전환', group: 'spelling' },
 };
 
 export const GROUP_COLOR_ID: Record<CategoryGroup, string> = {

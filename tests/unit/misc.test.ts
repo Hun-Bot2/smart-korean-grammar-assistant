@@ -98,3 +98,19 @@ describe('inlineDiff and htmlText', () => {
     assert.strictEqual(htmlText('되요'), '되요');
   });
 });
+
+describe('charDiff', () => {
+  const { charDiff } = require('../../src/core/diff');
+  it('marks only inserted spaces and changed letters', () => {
+    assert.deepStrictEqual(charDiff('이건뭐죠와기찮다', '이건 뭐죠와 기잖다'), [
+      { op: 'same', text: '이건' },
+      { op: 'ins', text: ' ' },
+      { op: 'same', text: '뭐죠와' },
+      { op: 'ins', text: ' ' },
+      { op: 'same', text: '기' },
+      { op: 'del', text: '찮' },
+      { op: 'ins', text: '잖' },
+      { op: 'same', text: '다' },
+    ]);
+  });
+});
