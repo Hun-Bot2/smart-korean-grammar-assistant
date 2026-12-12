@@ -2,190 +2,173 @@
 
 <img src="media/icon.png" width="96" alt="바른AI 한국어 맞춤법 검사기 아이콘">
 
-> [바른AI](https://bareun.ai/)의 한국어 교정 API를 쓰는 VS Code 확장입니다. 부산대 맞춤법 검사기의 새 이름인 '바른한글'(nara-speller.co.kr)과는 다른 서비스입니다.
-
 [![Marketplace](https://img.shields.io/visual-studio-marketplace/v/Hun-Bot.bareun-korean-grammar-assistant?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=Hun-Bot.bareun-korean-grammar-assistant)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/Hun-Bot.bareun-korean-grammar-assistant)](https://marketplace.visualstudio.com/items?itemName=Hun-Bot.bareun-korean-grammar-assistant)
 [![CI](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**Markdown으로 쓴 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른AI(Bareun AI)](https://bareun.ai/)로 검사해, 단축키 한 번에 문서 전체를 고칩니다.**
+BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai/)의 교정 API를 사용하는 VS Code 확장 프로그램입니다. Markdown 문서의 맞춤법, 띄어쓰기, 표준어 등을 검사하고 수정합니다.
 
-![Cmd+K A 한 번으로 문서 전체가 고쳐지는 모습](docs/images/hero.gif)
-<sub>화면 녹화를 3배속으로 줄였습니다.</sub>
+코드, 수식, 링크 주소는 검사 대상에서 제외합니다. 문서 전체를 한 번에 교정하거나 수정안을 검토한 후 개별적으로 반영할 수 있으며, 이미 검사한 문단은 캐시에서 결과를 가져옵니다.
 
-- **단축키 한 번에 고칩니다.** `Cmd+K` → `A` 한 번이면 문서 전체를 검사하고 바로 고칩니다. 결과가 마음에 안 들면 알림의 **되돌리기**나 `Cmd/Ctrl+Z` 한 번으로 원래대로 돌아갑니다.
-- **바뀐 문단만 보냅니다.** 입력하는 동안에는 보내지 않습니다. 명령을 실행하면 새로 쓰거나 고친 문단만 바른AI로 보냅니다.
-- **코드는 건드리지 않습니다.** 코드 블록, 인라인 코드, 링크 주소, front matter는 검사하지도, 전송하지도 않습니다.
-- **한/영 전환 실수도 고칩니다.** `안녕gktpdy`처럼 영문 자판으로 친 한국어를 `안녕하세요`로 고칩니다. 이 검사는 전송 없이 내 컴퓨터에서 합니다.
-- **키는 안전하게 보관합니다.** API 키는 OS 보안 저장소(키체인)에만 저장됩니다.
+![Cmd+K A로 문서 전체를 교정하는 모습](docs/images/hero.gif)
+<sub>시연 영상은 3배속으로 재생됩니다.</sub>
 
----
+## 설치 및 사용 방법
+
+요구 사항: VS Code 1.85 이상, 바른AI API 키
+
+1. [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Hun-Bot.bareun-korean-grammar-assistant)에서 BKGA를 설치합니다.
+2. [바른AI](https://bareun.ai/)에서 API 키를 발급받은 후, 명령 팔레트(`Cmd/Ctrl+Shift+P`)에서 **BKGA: API 키 설정**을 실행합니다.
+3. Markdown 파일을 열고 아래 단축키로 교정하거나 검사합니다.
+
+| 기능 | macOS | Windows / Linux |
+|---|---|---|
+| 문서 전체 교정 | `Cmd+K` → `A` | `Ctrl+K` → `A` |
+| 검사 및 수정 제안 | `Cmd+K` → `G` | `Ctrl+K` → `G` |
+| 교정 취소 | `Cmd+Z` | `Ctrl+Z` |
+
+`Cmd/Ctrl+K`를 먼저 누른 뒤 `A` 또는 `G`를 누르는 방식입니다. 전체 교정은 상태 표시줄의 **BKGA** 또는 에디터의 우클릭 메뉴에서도 실행할 수 있습니다.
+
+설치 시 표시되는 시작 안내는 명령 팔레트의 **BKGA: 시작 안내 열기**에서 다시 확인할 수 있습니다.
+
+## 주요 기능
+
+### 문서 전체 교정
+
+교정 결과는 문서에 일괄 반영됩니다. 수정된 부분은 초록색으로 잠시 강조된 후 점선과 스크롤바에 표시되며, 마우스를 올리면 수정 전 표현과 교정 이유를 확인할 수 있습니다. 교정을 취소하거나 다시 검사하면 표시가 사라집니다.
+
+교정이 끝나면 유형별 수정 건수와 처리 시간을 알림에 표시합니다. 알림에서 VS Code의 Diff Editor를 열어 교정 전후를 비교하거나 전체 변경 사항을 취소할 수 있습니다.
+
+### 검사 및 개별 교정
+
+검사 모드에서는 원문을 변경하지 않습니다. 오류 유형에 따라 밑줄과 배경색을 표시하고, 커서가 위치한 줄에 수정안을 인라인으로 제시합니다. 검사 후 문서를 편집해도 진단 위치가 변경된 텍스트를 따라 이동합니다.
+
+![검사 모드: 오류 유형별 밑줄과 배경색](docs/images/inline.png)
+
+상태 표시줄의 **BKGA n**에 마우스를 올리면 유형별 오류 건수를 확인할 수 있습니다. 여러 수정안을 한꺼번에 검토하려면 명령 팔레트에서 **BKGA: 목록으로 검토 후 고치기**를 실행합니다.
+
+![밑줄에 마우스를 올리면 오류 유형, 수정안, 관련 규정이 표시된다](docs/images/hover.png)
+
+### 한/영 전환 오류
+
+한글을 입력하려다 영문 자판으로 입력한 문자열을 두벌식 자판 배열에 따라 복원합니다. 예를 들어 `안녕gktpdy`는 `안녕하세요`로 교정합니다. 이 검사 자체는 로컬에서 수행하며 영어 단어, 코드 식별자, 파일 경로, URL은 대상에서 제외합니다.
+
+![한/영 전환 오류 진단](docs/images/keyboard-slip.png)
+
+### 사용자 사전
+
+제품명이나 기술 용어처럼 일반적인 맞춤법 규칙을 적용하기 어려운 표현은 빠른 수정(`Cmd/Ctrl+.`) 또는 우클릭 메뉴에서 관리할 수 있습니다.
+
+| 기능 | 동작 |
+|---|---|
+| 무시하기 | `bkga.ignoreWords`에 등록하여 해당 단어를 교정 대상에서 제외 |
+| 사용자 사전에 추가 | [바른AI 사용자 사전](https://bareun.ai/custom-dict)과 동기화하여 검사에 반영. 추천 사전을 우선 표시 |
+
+동기화 시 같은 이름의 사전은 전체 교체됩니다. 팀 단위로 관리하는 경우 단어 목록을 워크스페이스 설정(`.vscode/settings.json`)에 두면 됩니다.
+
+### 진단 유형
+
+| 유형 | 검사 항목 | 기본 심각도 | 표시 색상 |
+|---|---|---|---|
+| 맞춤법 | 어법(`GRAMMER`), 단어(`WORD`), 오탈자(`TYPO`), 한/영 전환 오류 | Warning | 주황 |
+| 띄어쓰기 | `SPACING` | Information | 하늘색 |
+| 어휘 | 표준어, 외래어 표기, 혼동 단어 | Information | 분홍 |
+| 기타 | 문장, 확인 필요 항목 | Information | 회색 |
+
+색각 다양성을 고려한 Okabe–Ito 팔레트를 사용하며, 진단 메시지와 Hover에 오류 유형을 함께 표시합니다.
 
 ## 동작 방식
 
-![단축키를 누르면 문서를 문단으로 나누고, 저장된 결과와 비교해 새로 쓴 문단만 바른AI로 보낸 뒤, 받은 결과로 고치고 저장한다](docs/images/diagram-flow.png)
+v1.0에서는 입력이 멈출 때마다 문서 전체를 API로 전송했습니다. v1.1부터는 사용자가 명령을 실행한 시점에만 검사하며, 문단 단위로 결과를 캐싱해 동일한 내용에 대한 API 요청을 줄였습니다.
 
-1. **문단으로 나눕니다.** 코드 블록, 인라인 코드, 링크 주소, front matter, 수식, HTML 주석은 이때 빠집니다.
-2. **저장된 결과와 비교합니다.** 문단마다 SHA-256 해시를 열쇠로 지난 검사 결과를 찾습니다. 이미 검사했거나 BKGA가 고친 문단은 저장된 결과를 씁니다.
-3. **바뀐 문단만 보냅니다.** 긴 문단은 문장 사이에서 120자 안팎으로 잘라 최대 8개 요청으로 나눠 동시에 보내고, 화면에 보이는 부분부터 보냅니다. 2,000자가 넘으면 오른쪽 아래에 진행률이 나오고 취소할 수 있습니다.
-4. **받은 결과로 고치거나 밑줄을 긋고, 결과를 저장합니다.** VS Code를 다시 켜도 저장된 결과는 남습니다(`bkga.rememberResults`).
-
-| | v1.0 | 1.1 |
+| | v1.0 | v1.1 |
 |---|---|---|
-| 언제 보내나 | 입력을 멈출 때마다 | 명령을 실행할 때만 |
-| 무엇을 보내나 | 문서 전체 | 새로 쓰거나 바꾼 문단만 |
-| 고친 직후 다시 검사 | 문서 전체 | 보내지 않음 |
+| 검사 시점 | 입력 중(입력 중단 시) | 명령 실행 시 |
+| API 전송 범위 | 문서 전체 | 캐시에 결과가 없는 문단 |
+| BKGA로 교정한 문단의 재검사 | API 요청 발생 | 캐시 재사용 |
 
-### 바른AI가 하는 일과 BKGA가 하는 일
+![명령을 실행하면 문서를 문단으로 나누고 캐시와 비교해, 결과가 없는 문단만 바른AI API로 보낸 뒤 교정하거나 밑줄을 표시하고 결과를 저장한다](docs/images/diagram-flow.png)
 
-| 바른AI API (서버) | BKGA (내 컴퓨터) |
+### Markdown 파싱과 캐시
+
+Markdown에서 교정 가능한 텍스트를 문단 단위로 추출합니다. 코드 블록, 인라인 코드, 링크 주소, front matter, 수식, HTML 주석은 검사와 API 전송 대상에서 제외합니다.
+
+각 문단의 SHA-256 해시를 캐시 키로 사용합니다. 이전에 검사했거나 BKGA로 교정한 문단은 저장된 결과를 재사용합니다. 새로 작성하거나 수정한 문단 중 캐시에 결과가 없는 문단만 API로 전송합니다. `bkga.rememberResults`를 활성화하면 VS Code를 재시작한 이후에도 캐시를 사용할 수 있습니다.
+
+### API 요청과 진단 처리
+
+긴 문단은 문장 경계를 기준으로 약 120자 단위로 분할합니다. 최대 8개의 요청을 동시에 처리하며 현재 에디터에 표시된 영역을 우선 검사합니다. 전송할 텍스트가 2,000자 이상이면 진행률을 표시하고 검사 중 취소할 수 있습니다.
+
+| 바른AI API | BKGA (로컬) |
 |---|---|
-| 맞춤법, 띄어쓰기, 표준어, 외래어 표기 검사 | 단축키 한 번에 전체 고치기, 되돌리기 한 번 |
-| 수정 후보, 이유, 근거 규정 | 바뀐 문단만 골라 보내기 |
-| 기본형과 품사 | Markdown에서 글만 골라내기 |
-| 사용자 사전 | 한/영 전환 실수 검사 (전송 없음) |
-| | 이모지가 섞여도 밑줄 위치 맞추기 |
+| 맞춤법·띄어쓰기·표준어·외래어 표기 검사 | Markdown 파싱, 캐시 조회 및 요청 관리 |
+| 교정 후보, 교정 이유 및 관련 규정 | 일괄 교정, 진단 표시, 교정 취소 |
+| 기본형과 품사 정보 | 이모지가 포함된 문서의 진단 위치 보정 |
+| 사용자 사전 | 한/영 전환 오류 검사 |
 
----
+## 데이터 처리 및 보안
 
-## 1분 만에 시작하기
-
-1. **API 키 발급:** [bareun.ai](https://bareun.ai/)에 가입하고 API 키를 복사합니다.
-2. **키 저장:** `Cmd/Ctrl+Shift+P` → **BKGA: API 키 설정** → 붙여넣기.
-3. **고치기:** Markdown 파일에서 `Cmd+K` → `A` (Windows/Linux는 `Ctrl+K` → `A`). 상태 표시줄의 **BKGA**를 클릭해도 됩니다.
-
-> 단축키는 `Cmd+K`를 누르고 손을 뗀 뒤 `A`를 누릅니다(A는 All, 전부). 검사만 하려면 `Cmd+K` → `G`. 두 단축키 모두 VS Code 기본 단축키와 겹치지 않습니다.
-
-설치하면 시작 안내가 열립니다. 다시 보려면 `Cmd/Ctrl+Shift+P` → **BKGA: 시작 안내 열기**.
-
----
-
-## 사용법
-
-| 하고 싶은 것 | 방법 |
+| 항목 | 처리 방식 |
 |---|---|
-| **문서 전체 고치기** | `Cmd+K` → `A`, 상태 표시줄 **BKGA** 클릭, 또는 우클릭 → *전체 고치기* |
-| 고치기 전에 무엇이 바뀔지 보기 | `Cmd+K` → `G` (검사만 하기: 밑줄로 표시하고 고치지 않음) |
-| 목록에서 골라서 고치기 | 명령 팔레트 → **BKGA: 목록으로 검토 후 고치기** |
-| 되돌리기 | 고친 뒤 뜨는 알림의 **되돌리기**, 또는 `Cmd/Ctrl+Z` 한 번 |
+| API 전송 | 명령 실행 시 캐시에 결과가 없는 검사 대상 문단의 텍스트를 바른AI API(`api.bareun.ai`)로 전송 |
+| 전송 제외 | Markdown의 비검사 영역, `bkga.includePaths`에 포함되지 않는 파일, Git diff 등의 가상 문서 |
+| API 키 | VS Code SecretStorage에 저장(macOS 키체인, Windows 자격 증명 관리자, Linux libsecret). `settings.json` 및 Settings Sync에 기록하지 않음 |
+| API 엔드포인트 | 사용자 설정에서만 변경 가능. HTTPS만 허용하되 로컬 서버(`http://localhost`)는 예외 |
+| 검사 결과 | `bkga.rememberResults`가 활성화된 경우 VS Code의 로컬 확장 저장소에 보관. 문단 해시를 키로 사용 |
+| 로그 | 문서 내용, API 키, 응답 본문을 기록하지 않음 |
 
-### 고친 직후
+v1.0.x에서 설정 파일에 저장한 API 키는 SecretStorage로 자동 이전하고 기존 설정에서 제거합니다. API 엔드포인트는 워크스페이스 설정으로 변경할 수 없으므로, 외부 저장소의 설정만으로 API 키를 다른 서버에 전송하도록 지정할 수 없습니다.
 
-- **어디가 바뀌었는지:** 고친 자리가 초록색으로 잠깐 빛나고, 그 뒤에도 초록 점선 밑줄과 스크롤바 표시가 남습니다. 점선에 마우스를 올리면 원래 글과 고친 이유가 보입니다. 되돌리거나 다시 검사하면 사라집니다.
-- **몇 곳을 고쳤는지:** `✓ 12곳을 고쳤습니다 (맞춤법 5 · 띄어쓰기 6 · 어휘 1) — 0.8초`처럼 알림으로 알려 줍니다.
-- **바뀐 곳 보기:** 알림의 버튼을 누르면 고치기 전과 후를 나란히 비교하는 화면이 열립니다(VS Code 기본 비교 화면).
-
-### 검사만 했을 때
-
-![검사만 했을 때: 틀린 곳마다 분류별 배경색과 밑줄이 생긴다](docs/images/inline.png)
-
-밑줄 친 부분 뒤에 분류별 배경색이 칠해지고, 커서가 있는 줄에는 바뀔 글자가 초록색 기울임 글씨로 보입니다(`설치하면 되요.` *→ 돼요.*). 상태 표시줄 **BKGA n**에 마우스를 올리면 분류별 개수가 색 막대로 보입니다. 밑줄에 마우스를 올리면 바뀌는 글자(빨강 → 초록)와 바른AI가 알려 주는 근거 규정이 나옵니다.
-
-![밑줄에 마우스를 올리면 분류와 한 줄 설명, 바뀌는 글자, 근거 규정이 보인다](docs/images/hover.png)
-
-검사한 뒤에 글을 고치면 밑줄이 글을 따라 움직입니다.
-
-### 고치지 않을 단어 빼기
-
-전체 고치기에서 빼고 싶은 단어는 미리 빼 두세요. 단어에 커서를 두고 `Cmd/Ctrl + .`(빠른 수정) 또는 우클릭 메뉴에서 고릅니다.
-
-| 상황 | 방법 |
-|---|---|
-| 이 단어는 그대로 두기 | **무시하기** (`bkga.ignoreWords`에 저장) |
-| 제품명·사람 이름·전문 용어 | **사용자 사전에 추가** ([바른AI 사용자 사전](https://bareun.ai/custom-dict)에 동기화, 바른AI가 추천하는 사전이 맨 위) |
-
-> 같은 이름의 사전은 동기화할 때 통째로 교체됩니다. 팀이 함께 쓰려면 단어 목록을 워크스페이스 설정(`.vscode/settings.json`)에 두세요.
-
-### 한/영 전환 실수
-
-영문 자판 상태로 친 한국어(`안녕gktpdy`)를 두벌식 배열로 풀어 `안녕하세요`로 고칩니다. BKGA에 들어 있는 검사라서 바른AI로 보내지 않습니다. 영어 단어, 코드 식별자, 경로, URL은 건드리지 않습니다.
-
-![한/영 전환 실수 감지](docs/images/keyboard-slip.png)
-
----
-
-## 분류와 색
-
-| 분류 | 바른AI 카테고리 | 기본 심각도 | 색 |
-|---|---|---|---|
-| 맞춤법 | 어법(`GRAMMER`), 단어(`WORD`), 오탈자(`TYPO`), 한/영 전환(BKGA 자체 검사) | 경고 | 주황 |
-| 띄어쓰기 | `SPACING` | 정보 | 하늘 |
-| 어휘 | 표준어, 외래어 표기, 혼동 단어 | 정보 | 분홍 |
-| 기타 | 문장, 확인 필요 | 정보 | 회색 |
-
-색은 색각 이상이 있어도 구분되는 Okabe–Ito 팔레트를 씁니다. 분류 이름은 메시지와 호버에 항상 글자로도 표시됩니다.
-
----
-
-## 개인정보와 보안
-
-- **보내는 것:** 명령을 실행했을 때, 바뀐 Markdown 문단의 글만 바른AI API(`api.bareun.ai`)로 보냅니다.
-- **보내지 않는 것:** 코드 블록, front matter, 수식, HTML 주석, `bkga.includePaths` 밖의 파일, git diff 같은 가상 문서.
-- **API 키:** VS Code SecretStorage(macOS 키체인, Windows 자격 증명 관리자, Linux libsecret)에만 저장되며 `settings.json`이나 Settings Sync에 남지 않습니다. v1.0.x에서 설정에 넣었던 키는 자동으로 옮긴 뒤 지웁니다.
-- **엔드포인트:** 사용자 설정에서만 바꿀 수 있고 https만 허용합니다(로컬 바른AI 서버는 `http://localhost` 허용). 내려받은 저장소의 설정이 키를 다른 서버로 보내게 만들 수 없습니다.
-- **저장되는 것:** `bkga.rememberResults`가 켜져 있으면 바른AI의 검사 결과(틀린 부분, 수정 후보, 설명)가 이 컴퓨터의 VS Code 확장 저장소에 남습니다. 열쇠는 문단의 해시값입니다. **BKGA: 저장된 검사 결과 지우기**로 지우거나 설정을 끄세요.
-- **로그:** *출력 → BKGA*에는 문서 내용, 키, 응답 본문을 남기지 않습니다.
-
----
-
-## 단축키
-
-`Cmd+K`(Windows/Linux는 `Ctrl+K`)를 누르고 손을 뗀 뒤 다음 키를 누릅니다.
-
-| 단축키 | 명령 |
-|---|---|
-| `Cmd+K` → `A` | **전체 고치기** |
-| `Cmd+K` → `G` | 검사만 하기 (밑줄로 표시) |
-
-사용자 사전 보기, 켜기/끄기 같은 나머지 명령은 명령 팔레트에서 `BKGA:`로 찾을 수 있습니다. 단축키를 바꾸려면 `Cmd/Ctrl+K Cmd/Ctrl+S`(키보드 단축키 설정)에서 `bkga`를 검색하세요.
+저장된 검사 결과에는 오류 위치, 수정 후보, 설명이 포함됩니다. 캐시를 삭제하려면 **BKGA: 저장된 검사 결과 지우기**를 실행하고, 이후 로컬 저장을 원하지 않으면 `bkga.rememberResults`를 비활성화합니다.
 
 ## 설정
 
+VS Code 설정에서 `bkga`를 검색하면 다음 항목을 변경할 수 있습니다.
+
 | 설정 | 기본값 | 설명 |
 |---|---|---|
-| `bkga.enabled` | `true` | 켜기 |
-| `bkga.includePaths` | `["**/*.md"]` | 검사할 파일 glob. 빈 배열이면 모든 Markdown |
-| `bkga.ignoreWords` | `[]` | 고치지 않을 단어 |
-| `bkga.ignoreEnglishInMarkdown` | `true` | 영어로만 된 부분은 무시 |
-| `bkga.highlightCategories` | `true` | 검사 후 문제 부분에 분류별 배경색 |
-| `bkga.inlineSuggestions` | `true` | 검사 후 커서가 있는 줄에 수정안을 흐린 글씨로 표시 |
-| `bkga.severity` | `auto` | 밑줄 심각도: `auto`(맞춤법은 경고, 나머지는 정보) / `error` / `warning` / `information` / `hint` |
-| `bkga.maxDocumentLength` | `200000` | 이보다 긴 문서는 검사하지 않음 |
-| `bkga.rememberResults` | `true` | 검사 결과를 이 컴퓨터에 보관해 다시 켜도 안 바뀐 문단은 보내지 않음 |
-| `bkga.bareun.endpoint` | 바른AI 클라우드 | 사용자 설정 전용, https만 허용 |
-| `bkga.customDictionary.*` | | 사용자 사전 (enabled, domainName, 단어 목록) |
+| `bkga.enabled` | `true` | 확장 활성화 여부 |
+| `bkga.includePaths` | `["**/*.md"]` | 검사 대상 파일 glob. 빈 배열은 모든 Markdown 파일 |
+| `bkga.ignoreWords` | `[]` | 교정 대상에서 제외할 단어 |
+| `bkga.ignoreEnglishInMarkdown` | `true` | 영어로만 구성된 부분 제외 |
+| `bkga.highlightCategories` | `true` | 오류 유형별 배경색 표시 |
+| `bkga.inlineSuggestions` | `true` | 커서가 위치한 줄에 인라인 수정안 표시 |
+| `bkga.severity` | `auto` | 진단 심각도 (`error`, `warning`, `information`, `hint` 지정 가능) |
+| `bkga.maxDocumentLength` | `200000` | 검사할 문서의 최대 길이 |
+| `bkga.rememberResults` | `true` | 검사 결과의 로컬 저장 여부 |
+| `bkga.bareun.endpoint` | 바른AI 클라우드 | API 엔드포인트 (사용자 설정 전용) |
+| `bkga.customDictionary.*` | — | 사용자 사전 설정 (enabled, domainName, 단어 목록) |
+
+단축키는 VS Code의 Keyboard Shortcuts(`Cmd/Ctrl+K` → `Cmd/Ctrl+S`)에서 `bkga`를 검색해 변경할 수 있습니다. 나머지 명령은 명령 팔레트에서 `BKGA:`를 검색하면 확인할 수 있습니다.
 
 ## 문제 해결
 
-| 증상 | 확인할 것 |
+| 증상 | 해결 방법 |
 |---|---|
-| 상태 표시줄에 `API 키 설정`이 보인다 | 클릭해서 키를 입력하세요. |
-| `API 키가 거부되었습니다` | 키가 만료되었거나 잘못 복사되었습니다. `BKGA: API 키 설정`으로 다시 넣으세요. |
-| 단축키를 눌러도 아무 일이 없다 | Markdown 파일인지, 파일이 `bkga.includePaths`에 포함되는지, 상태 표시줄이 `⊘ BKGA`(꺼짐)인지 확인하세요. |
-| 그 밖의 오류 | `BKGA: 로그 보기`의 내용을 [이슈](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/issues)에 붙여 주세요. 로그에는 문서 내용과 키가 들어 있지 않습니다. |
+| 상태 표시줄에 `API 키 설정` 표시 | 상태 표시줄을 클릭해 API 키 등록 |
+| `API 키가 거부되었습니다` | 키 만료 여부와 입력값을 확인한 후 **BKGA: API 키 설정** 실행 |
+| 단축키를 실행해도 반응이 없음 | Markdown 파일 여부, `bkga.includePaths`, 확장 활성화 상태(`⊘ BKGA`) 확인 |
+| 기타 오류 | **BKGA: 로그 보기** 실행 후 로그와 재현 방법을 [GitHub Issues](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/issues)에 등록 |
 
-요구 사항: VS Code 1.85 이상, 바른AI API 키.
+## 개발 및 기여
 
----
+```bash
+npm ci
+npm test
+npm run test:integration
+```
 
-## 기여
+`npm test`는 단위 테스트를, `npm run test:integration`은 모의 바른AI 서버와 실제 VS Code 환경을 이용한 통합 테스트를 실행합니다.
 
-버그 리포트, 기능 제안, 풀 리퀘스트를 환영합니다.
+버그 및 기능 제안은 [GitHub Issues](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/issues)에 남겨 주세요. Pull Request도 환영합니다. [변경 이력](CHANGELOG.md)에서 버전별 변경 사항을 확인할 수 있습니다.
 
-- [GitHub Issues](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/issues)
-- [변경 사항](CHANGELOG.md)
-- 개발: `npm ci` → `npm test`(단위) → `npm run test:integration`(실제 VS Code, 모의 바른AI 서버)
-
-## 만든 사람
+## 개발자 및 라이선스
 
 <img src="docs/brand/hun-bot-robot.png" width="64" alt="Hun-Bot 로봇 아이콘" align="left">
 
 **Hun-Bot** · [GitHub @Hun-Bot2](https://github.com/Hun-Bot2)  
+[MIT License](LICENSE) © Hun-Bot2
 <br clear="left">
 
-## 라이선스
-
-[MIT](LICENSE) © Hun-Bot2
-
-바른AI(Bareun AI)는 Baikal AI의 한국어 처리 엔진입니다. 검사 결과는 바른AI API가 제공하며, 이용에는 [바른AI 서비스 약관](https://bareun.ai/)이 적용됩니다.
+바른AI(Bareun AI)는 Baikal AI의 한국어 처리 엔진으로, 부산대학교 맞춤법 검사기(바른한글)와는 별개의 서비스입니다. BKGA는 바른AI API가 제공하는 검사 결과를 사용하며, API 이용에는 [바른AI 서비스 약관](https://bareun.ai/)이 적용됩니다.
