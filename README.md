@@ -25,7 +25,7 @@
 
 BKGA는 [바른AI(Bareun AI)](https://bareun.ai/) 한국어 처리 엔진의 교정 결과를 VS Code에서 편하게 쓰도록 만든 확장입니다.
 
-![왼쪽 주황 상자는 BKGA가 내 컴퓨터에서 하는 일, 오른쪽 파란 상자는 바른AI API가 서버에서 하는 일. 둘 사이로 바뀐 문단과 교정 결과만 오간다](docs/images/diagram-split.png)
+![왼쪽 상자는 BKGA가 내 컴퓨터에서 하는 일, 오른쪽 상자는 바른AI API가 서버에서 하는 일. 둘 사이로 바뀐 문단과 교정 결과만 오간다](docs/images/diagram-split.png)
 
 <details>
 <summary>표로 보기</summary>
@@ -228,8 +228,16 @@ Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set A
 - [변경 사항](CHANGELOG.md)
 - 개발: `npm ci` → `npm test`(단위) → `npm run test:integration`(실제 VS Code, 모의 바른AI 서버)
 
+## 만든 사람
+
+<img src="docs/brand/hun-bot-robot.png" width="64" alt="Hun-Bot 로봇 아이콘" align="left">
+
+**Hun-Bot** · [GitHub @Hun-Bot2](https://github.com/Hun-Bot2)  
+바른AI와 함께 만든 BKGA를 개발하고 관리합니다.
+<br clear="left">
+
 ## 라이선스
 
 [MIT](LICENSE) © Hun-Bot2
 
-바른AI(Bareun AI)은 Baikal AI의 한국어 처리 엔진입니다. 검사 결과는 바른AI API가 제공하며, 이용에는 [바른AI 서비스 약관](https://bareun.ai/)이 적용됩니다.
+바른AI(Bareun AI)는 Baikal AI의 한국어 처리 엔진입니다. 검사 결과는 바른AI API가 제공하며, 이용에는 [바른AI 서비스 약관](https://bareun.ai/)이 적용됩니다.
