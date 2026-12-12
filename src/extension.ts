@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { setUserAgentVersion } from './bareunClient';
 import { BkgaCodeActionProvider } from './codeActions';
 import { configTarget, getConfig } from './config';
-import { ANALYSIS_DEBOUNCE_MS, BAREUN_SIGNUP_URL } from './constants';
+import { BAREUN_SIGNUP_URL } from './constants';
 import { Credentials } from './credentials';
 import { CustomDictionaryService } from './customDictionary';
 import { DICT_CATEGORY_LABELS, DICT_KEYS, DictKey, isDictKey, validateDictWord } from './customDictionaryMeta';
@@ -59,49 +59,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   sub(manager.onDidChangeState(render));
 
-  // ---- scheduling -------------------------------------------------------
-
-  const timers = new Map<string, NodeJS.Timeout>();
-  const schedule = (doc: vscode.TextDocument, delay = ANALYSIS_DEBOUNCE_MS) => {
-    const key = doc.uri.toString();
-    clearTimeout(timers.get(key));
-    timers.set(
-      key,
-      setTimeout(() => {
-        timers.delete(key);
-        if (!doc.isClosed) {
-          void manager.analyze(doc);
-        }
-      }, delay)
-    );
-  };
-  sub({ dispose: () => timers.forEach((t) => clearTimeout(t)) });
-
-  const analyzeIfNeeded = (doc: vscode.TextDocument) => {
-    if (doc.languageId !== 'markdown') {
-      return;
-    }
-    const state = manager.getState(doc.uri);
-    if (!state || state.version !== doc.version || state.status === 'noKey') {
-      schedule(doc, 0);
-    }
-  };
-
-  const reanalyzeVisible = () => {
-    for (const editor of vscode.window.visibleTextEditors) {
-      if (editor.document.languageId === 'markdown') {
-        schedule(editor.document, 0);
-      }
-    }
-  };
+  // ---- events -----------------------------------------------------------
+  // Nothing is sent while typing or on open: text goes to Bareun only when the
+  // user runs 검사 or 전체 고치기. Edits just move the existing results along.
 
   sub(
-    vscode.window.onDidChangeActiveTextEditor((editor) => {
-      if (editor) {
-        analyzeIfNeeded(editor.document);
-      }
-      render();
-    }),
+    vscode.window.onDidChangeActiveTextEditor(() => render()),
     vscode.window.onDidChangeVisibleTextEditors(() => render()),
     vscode.window.onDidChangeTextEditorSelection((e) => {
       if (e.textEditor.document.languageId === 'markdown') {
@@ -114,13 +77,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (e.contentChanges.length > 0 && e.document.languageId === 'markdown') {
-        schedule(e.document);
+        manager.followEdit(e);
       }
     }),
-    vscode.workspace.onDidCloseTextDocument((doc) => {
-      clearTimeout(timers.get(doc.uri.toString()));
-      manager.clear(doc.uri);
-    }),
+    vscode.workspace.onDidCloseTextDocument((doc) => manager.clear(doc.uri)),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (!e.affectsConfiguration('bkga')) {
         return;
@@ -139,16 +99,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       for (const editor of vscode.window.visibleTextEditors) {
         manager.refilter(editor.document);
       }
-      reanalyzeVisible();
+      render();
     }),
-    credentials.onDidChange(() => {
-      manager.invalidateCache();
-      reanalyzeVisible();
-    }),
+    credentials.onDidChange(() => manager.invalidateCache()),
     dictionary.onDidSync(() => {
       manager.invalidateCache();
       CustomDictionaryPanel.refresh();
-      reanalyzeVisible();
     })
   );
 
@@ -221,14 +177,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.setStatusBarMessage(`BKGA: ${current ? '꺼짐' : '켜짐'}`, 3000);
   });
 
-  command('bkga.analyzeDocument', () => {
+  // Check only: underline what would change, without editing.
+  command('bkga.analyzeDocument', async () => {
     const doc = vscode.window.activeTextEditor?.document;
     if (!doc || !manager.shouldAnalyze(doc)) {
       vscode.window.showWarningMessage('BKGA: 이 문서는 검사 대상이 아닙니다 (Markdown, bkga.includePaths 확인).');
       return;
     }
-    manager.invalidateCache();
-    schedule(doc, 0);
+    const state = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: 'BKGA: 바른으로 검사 중…' },
+      () => manager.analyze(doc)
+    );
+    if (state?.status === 'noKey') {
+      vscode.commands.executeCommand('bkga.setApiKey');
+    }
   });
 
   command('bkga.fixSelection', () => {
@@ -255,28 +217,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return editor ? reviewAndApply(manager, editor, undefined, false) : undefined;
   });
 
-  // Every issue on the cursor's line (or on the selected lines), no list.
-  command('bkga.fixLine', () => {
-    const editor = vscode.window.activeTextEditor;
-    if (!editor) {
-      return;
-    }
-    const doc = editor.document;
-    const first = Math.min(...editor.selections.map((s) => s.start.line));
-    const last = Math.max(...editor.selections.map((s) => s.end.line));
-    const lines = new vscode.Range(first, 0, last, doc.lineAt(last).text.length);
-    return reviewAndApply(manager, editor, lines, false);
-  });
-
   command('bkga.applySuggestion', applySuggestion);
 
   const withEditor = (fn: (editor: vscode.TextEditor) => unknown) => () => {
     const editor = vscode.window.activeTextEditor;
     return editor && editor.document.languageId === 'markdown' ? fn(editor) : undefined;
   };
-  command('bkga.fixAtCursor', withEditor((e) => cursor.fix(e)));
-  command('bkga.nextIssue', withEditor((e) => cursor.go(e, 1)));
-  command('bkga.previousIssue', withEditor((e) => cursor.go(e, -1)));
   command('bkga.ignoreAtCursor', withEditor((e) => cursor.ignore(e)));
   command('bkga.addWordAtCursor', withEditor((e) => cursor.addToDictionary(e)));
 
@@ -384,7 +330,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     void openWalkthrough();
   }
 
-  reanalyzeVisible();
   render();
 }
 

@@ -24,15 +24,14 @@ export async function reviewAndApply(
     return;
   }
 
-  let state = manager.getState(doc.uri);
-  const usable = (s: typeof state) => !!s && (s.status === 'ok' || s.status === 'noKey');
-  if (!usable(state) || state!.version !== doc.version) {
-    state = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Window, title: 'BKGA: 검사 중' },
-      () => manager.analyze(doc)
-    );
-  }
-  if (!state || !usable(state)) {
+  let state;
+  // Always check the current text: this command is the moment it is sent.
+  // Paragraphs already checked and unchanged come from the cache, not the network.
+  state = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: 'BKGA: 바른으로 검사 중…' },
+    () => manager.analyze(doc)
+  );
+  if (!state || (state.status !== 'ok' && state.status !== 'noKey')) {
     return;
   }
   if (state.status === 'noKey' && state.issues.length === 0) {

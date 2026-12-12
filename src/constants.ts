@@ -11,4 +11,3 @@ export const MAX_BATCH_CHARS = 8000;
 
 export const REQUEST_TIMEOUT_MS = 15000;
 
-export const ANALYSIS_DEBOUNCE_MS = 500;

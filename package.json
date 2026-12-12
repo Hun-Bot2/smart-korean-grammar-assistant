@@ -6,7 +6,7 @@
   "engines": {
     "vscode": "^1.85.0"
   },
-  "description": "Markdown 한국어 글의 맞춤법·띄어쓰기·표준어를 바른(Bareun) AI로 검사합니다. 수정안이 줄 옆에 바로 보이고 키보드만으로 고치며, 한/영 전환 실수(gktpdy → 하세요)도 잡습니다. Korean spell & grammar checker for Markdown.",
+  "description": "Markdown 한국어 글의 맞춤법·띄어쓰기·표준어를 바른(Bareun) AI로 검사해 단축키 한 번에 전체를 고칩니다. 입력 중에는 전송하지 않고, 한/영 전환 실수(gktpdy → 하세요)도 고칩니다. Korean spell & grammar fixer for Markdown.",
   "main": "./out/extension.js",
   "icon": "BKGA-Small.png",
   "galleryBanner": {
@@ -110,7 +110,7 @@
           "type": "boolean",
           "default": true,
           "order": 22,
-          "description": "커서가 있는 줄의 문제 옆에 수정 제안을 흐린 글씨로 보여 줍니다 (예: 되요 → 돼요). 마우스를 올리지 않아도 됩니다."
+          "description": "검사 후 커서가 있는 줄의 문제 옆에 수정안을 흐린 글씨로 보여 줍니다 (예: 되요 → 돼요)."
         },
         "bkga.includePaths": {
           "type": "array",
@@ -143,7 +143,7 @@
           "default": 200000,
           "minimum": 1000,
           "order": 50,
-          "description": "이보다 긴 문서(문자 수)는 자동 검사하지 않습니다."
+          "description": "이보다 긴 문서는 검사하지 않습니다 (문자 수)."
         },
         "bkga.customDictionary.enabled": {
           "type": "boolean",
@@ -329,43 +329,23 @@
       },
       {
         "command": "bkga.analyzeDocument",
-        "title": "현재 문서 다시 검사",
+        "title": "검사만 하기 (고치지 않고 밑줄로 표시)",
         "category": "BKGA",
         "icon": "$(refresh)"
       },
       {
         "command": "bkga.fixAll",
-        "title": "문서 전체 한 번에 고치기",
-        "category": "BKGA"
-      },
-      {
-        "command": "bkga.fixLine",
-        "title": "이 줄 전부 고치기 (선택 시 선택한 줄)",
+        "title": "전체 고치기",
         "category": "BKGA"
       },
       {
         "command": "bkga.fixDocument",
-        "title": "문서 전체 목록으로 검토 후 고치기 (선택 시 선택 영역)",
+        "title": "목록으로 검토 후 고치기",
         "category": "BKGA"
       },
       {
         "command": "bkga.fixSelection",
         "title": "선택 영역 목록으로 검토 후 고치기",
-        "category": "BKGA"
-      },
-      {
-        "command": "bkga.fixAtCursor",
-        "title": "커서 위치 수정하고 다음으로",
-        "category": "BKGA"
-      },
-      {
-        "command": "bkga.nextIssue",
-        "title": "다음 문제로 이동",
-        "category": "BKGA"
-      },
-      {
-        "command": "bkga.previousIssue",
-        "title": "이전 문제로 이동",
         "category": "BKGA"
       },
       {
@@ -441,10 +421,10 @@
     ],
     "keybindings": [
       {
-        "command": "bkga.toggleEnabled",
-        "key": "ctrl+k g e",
-        "mac": "cmd+k g e",
-        "when": "editorTextFocus"
+        "command": "bkga.fixAll",
+        "key": "ctrl+k g shift+f",
+        "mac": "cmd+k g shift+f",
+        "when": "editorTextFocus && editorLangId == markdown"
       },
       {
         "command": "bkga.analyzeDocument",
@@ -459,52 +439,10 @@
         "when": "editorTextFocus"
       },
       {
-        "command": "bkga.fixAtCursor",
-        "key": "ctrl+k g .",
-        "mac": "cmd+k g .",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.nextIssue",
-        "key": "ctrl+k g n",
-        "mac": "cmd+k g n",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.previousIssue",
-        "key": "ctrl+k g p",
-        "mac": "cmd+k g p",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.ignoreAtCursor",
-        "key": "ctrl+k g i",
-        "mac": "cmd+k g i",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.addWordAtCursor",
-        "key": "ctrl+k g w",
-        "mac": "cmd+k g w",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.fixAll",
-        "key": "ctrl+k g shift+f",
-        "mac": "cmd+k g shift+f",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.fixLine",
-        "key": "ctrl+k g l",
-        "mac": "cmd+k g l",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.fixDocument",
-        "key": "ctrl+k g r",
-        "mac": "cmd+k g r",
-        "when": "editorTextFocus && editorLangId == markdown"
+        "command": "bkga.toggleEnabled",
+        "key": "ctrl+k g e",
+        "mac": "cmd+k g e",
+        "when": "editorTextFocus"
       }
     ],
     "menus": {
@@ -526,10 +464,6 @@
           "when": "false"
         },
         {
-          "command": "bkga.fixSelection",
-          "when": "editorLangId == markdown && editorHasSelection"
-        },
-        {
           "command": "bkga.fixDocument",
           "when": "editorLangId == markdown"
         },
@@ -540,18 +474,6 @@
         {
           "command": "bkga.addSelectionToCustomDictionary",
           "when": "false"
-        },
-        {
-          "command": "bkga.fixAtCursor",
-          "when": "editorLangId == markdown"
-        },
-        {
-          "command": "bkga.nextIssue",
-          "when": "editorLangId == markdown"
-        },
-        {
-          "command": "bkga.previousIssue",
-          "when": "editorLangId == markdown"
         },
         {
           "command": "bkga.ignoreAtCursor",
@@ -566,20 +488,15 @@
           "when": "editorLangId == markdown"
         },
         {
-          "command": "bkga.fixLine",
-          "when": "editorLangId == markdown"
+          "command": "bkga.fixSelection",
+          "when": "false"
         }
       ],
       "editor/context": [
         {
-          "command": "bkga.fixLine",
+          "command": "bkga.fixAll",
           "when": "editorLangId == markdown",
           "group": "1_modification@89"
-        },
-        {
-          "command": "bkga.fixSelection",
-          "when": "editorLangId == markdown && editorHasSelection",
-          "group": "1_modification@90"
         },
         {
           "command": "bkga.addWordAtCursor",
@@ -618,23 +535,20 @@
           },
           {
             "id": "fix",
-            "title": "3. Markdown 문서에서 고치기",
-            "description": "문서 전체를 한 번에 고치려면 `Cmd/Ctrl+K` → `G` → `Shift+F`. 지금 줄만 고치려면 `L`, 커서 위치 하나는 `.`입니다. 고치기 전에 목록으로 보고 싶으면 `R`. 모두 `Cmd/Ctrl+Z` 한 번으로 되돌릴 수 있습니다.",
+            "title": "3. 전체 고치기",
+            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `G` → `Shift+F`를 누르면 그때 문서를 바른으로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },
             "completionEvents": [
               "onCommand:bkga.fixAll",
-              "onCommand:bkga.fixLine",
-              "onCommand:bkga.fixAtCursor",
-              "onCommand:bkga.fixDocument",
-              "onCommand:bkga.applySuggestion"
+              "onCommand:bkga.fixDocument"
             ]
           },
           {
             "id": "dict",
             "title": "4. 사용자 사전 (선택)",
-            "description": "고유명사나 전문 용어가 계속 지적되면 빠른 수정에서 \"사용자 사전에 추가\"를 고르세요.\n[사용자 사전 보기](command:bkga.showCustomDictionary)",
+            "description": "고유명사나 전문 용어가 계속 고쳐지면 단어에 커서를 두고 우클릭 → \"사용자 사전에 추가\"를 고르세요. 다음 검사부터 그대로 둡니다.\n[사용자 사전 보기](command:bkga.showCustomDictionary)",
             "media": {
               "markdown": "media/walkthrough/dictionary.md"
             },
