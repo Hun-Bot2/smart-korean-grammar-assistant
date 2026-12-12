@@ -1,49 +1,9 @@
-# Files to exclude from the VS Code extension package (.vsix)
-
-## Source files
-src/**
-tsconfig.json
-.eslintrc.*
-.prettierrc.*
-
-## Tests
-tests/**
-*.test.ts
-*.spec.ts
-
-## Build & Dev
-node_modules/**
-.vscode/**
-.vscode-test/**
-.github/**
-
-## Specs & Planning
-specs/**
-.specify/**
-
-## Git
-.git/**
-.gitignore
-.gitattributes
-
-## Misc
-*.md
+# Allowlist: leave out everything, then bring back only what the extension needs.
+# Anything else dropped in the repo (videos, screenshots, notes) stays out of the .vsix.
+**
+!package.json
 !README.md
 !CHANGELOG.md
 !LICENSE
-!PUBLISHING.md
-!media/**
-*.log
-.DS_Store
-*.svg
-tsconfig.test.json
-tsconfig.integration.json
-# screenshots: the README pulls them from GitHub, the package doesn't need them
-*.png
-assets/**
-bareun_korean_grammer_checker.png
-out/**/*.map
-out-test/**
-.vscode-test/**
-docs/**
+!out/**/*.js
 !media/**
