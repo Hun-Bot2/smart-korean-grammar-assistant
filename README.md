@@ -44,17 +44,17 @@ BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai
 
 검사 모드에서는 원문을 변경하지 않습니다. 오류 유형에 따라 밑줄과 배경색을 표시하고, 커서가 위치한 줄에 수정안을 인라인으로 제시합니다. 검사 후 문서를 편집해도 진단 위치가 변경된 텍스트를 따라 이동합니다.
 
-![검사 모드: 오류 유형별 밑줄과 배경색](docs/images/inline.png)
+<img src="docs/images/inline.png" width="600" alt="검사 모드: 오류 유형별 밑줄과 배경색">
 
 상태 표시줄의 **BKGA n**에 마우스를 올리면 유형별 오류 건수를 확인할 수 있습니다. 여러 수정안을 한꺼번에 검토하려면 명령 팔레트에서 **BKGA: 목록으로 검토 후 고치기**를 실행합니다.
 
-![밑줄에 마우스를 올리면 오류 유형, 수정안, 관련 규정이 표시된다](docs/images/hover.png)
+<img src="docs/images/hover.png" width="600" alt="밑줄에 마우스를 올리면 오류 유형, 수정안, 관련 규정이 표시된다">
 
 ### 한/영 전환 오류
 
 한글을 입력하려다 영문 자판으로 입력한 문자열을 두벌식 자판 배열에 따라 복원합니다. 예를 들어 `안녕gktpdy`는 `안녕하세요`로 교정합니다. 이 검사 자체는 로컬에서 수행하며 영어 단어, 코드 식별자, 파일 경로, URL은 대상에서 제외합니다.
 
-![한/영 전환 오류 진단](docs/images/keyboard-slip.png)
+<img src="docs/images/keyboard-slip.png" width="520" alt="한/영 전환 오류 진단">
 
 ### 사용자 사전
 
@@ -88,7 +88,7 @@ v1.0에서는 입력이 멈출 때마다 문서 전체를 API로 전송했습니
 | API 전송 범위 | 문서 전체 | 캐시에 결과가 없는 문단 |
 | BKGA로 교정한 문단의 재검사 | API 요청 발생 | 캐시 재사용 |
 
-![명령을 실행하면 문서를 문단으로 나누고 캐시와 비교해, 결과가 없는 문단만 바른AI API로 보낸 뒤 교정하거나 밑줄을 표시하고 결과를 저장한다](docs/images/diagram-flow.png)
+<img src="docs/images/diagram-flow.png" width="720" alt="명령을 실행하면 문서를 문단으로 나누고 캐시와 비교해, 결과가 없는 문단만 바른AI API로 보낸 뒤 교정하거나 밑줄을 표시하고 결과를 저장한다">
 
 ### Markdown 파싱과 캐시
 
