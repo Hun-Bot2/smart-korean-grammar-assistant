@@ -9,9 +9,10 @@
 [![CI](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Hun-Bot2/smart-korean-grammar-assistant/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**Markdown으로 쓴 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른AI(Bareun AI)](https://bareun.ai/) AI로 검사해, 단축키 한 번에 문서 전체를 고칩니다.**
+**Markdown으로 쓴 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른AI(Bareun AI)](https://bareun.ai/)로 검사해, 단축키 한 번에 문서 전체를 고칩니다.**
 
 ![Cmd+K A 한 번으로 문서 전체가 고쳐지는 모습](docs/images/hero.gif)
+<sub>화면 녹화를 3배속으로 줄였습니다.</sub>
 
 - **한 번에 싹 고칩니다.** `Cmd+K` → `A` 한 번이면 문서 전체를 검사하고 바로 고칩니다. 결과가 마음에 안 들면 알림의 **되돌리기**나 `Cmd/Ctrl+Z` 한 번으로 원래대로 돌아갑니다.
 - **한 번 보낸 문단은 다시 보내지 않습니다.** 입력하는 동안에는 아무것도 보내지 않고, 명령을 실행할 때 새로 쓰거나 고친 문단만 보냅니다. ([자세히](#토큰-걱정-없이))
