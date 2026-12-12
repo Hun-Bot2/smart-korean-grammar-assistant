@@ -6,7 +6,7 @@ README의 그림(`docs/images/diagram-*.png`)을 만드는 HTML/SVG 원본입니
 cd docs/diagrams
 for f in flow; do
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
-    --force-device-scale-factor=1 --window-size=1672,941 \
+    --force-device-scale-factor=1 --window-size=1672,820 \
     --screenshot=../images/diagram-$f.png "file://$PWD/$f.html"
 done
 ```
