@@ -39,6 +39,24 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
         actions.push(fix);
       });
 
+      // The same mistake elsewhere in the document: fix every copy at once.
+      const first = issue.suggestions[0];
+      const same = (this.diagnostics.getState(document.uri)?.issues ?? []).filter(
+        (other) => other.original === issue.original && other.suggestions[0] === first
+      );
+      if (first !== undefined && same.length > 1) {
+        const every = new vscode.CodeAction(
+          `'${preview(issue.original)}' → '${preview(first)}' 같은 오류 ${same.length}곳 모두 수정`,
+          vscode.CodeActionKind.QuickFix
+        );
+        every.edit = new vscode.WorkspaceEdit();
+        for (const other of same) {
+          every.edit.replace(document.uri, other.range, first);
+        }
+        every.diagnostics = [diag];
+        actions.push(every);
+      }
+
       const word = stripPunctuation(issue.original);
       if (word && !/\s/.test(word)) {
         const ignore = new vscode.CodeAction(`'${preview(word)}' 무시하기`, vscode.CodeActionKind.QuickFix);

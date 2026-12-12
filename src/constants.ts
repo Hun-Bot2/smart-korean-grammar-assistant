@@ -23,3 +23,6 @@ export const PARALLEL_REQUESTS = 8;
 
 export const REQUEST_TIMEOUT_MS = 20000;
 
+/** From this many characters to send, a check shows a notification with progress and 취소. */
+export const LONG_SEND_CHARS = 2000;
+

@@ -125,6 +125,10 @@ describe('BKGA in a real extension host', () => {
     assert.ok(actions.some((a) => a.title.includes('무시하기')));
     // A verb ending with no POS from Bareun is not a dictionary candidate.
     assert.ok(!actions.some((a) => a.title.includes('사용자 사전')));
+    // 되요 appears twice in prose: one action fixes both copies.
+    const every = actions.find((a) => a.title.includes('같은 오류 2곳 모두 수정'));
+    assert.ok(every?.edit, actions.map((a) => a.title).join(', '));
+    assert.strictEqual(every!.edit!.get(doc.uri).length, 2);
     await vscode.workspace.applyEdit(fix!.edit!);
     assert.ok(doc.getText().includes('😀😀 이거 안돼요 정말 되요.'), doc.getText());
   });
@@ -276,6 +280,25 @@ describe('BKGA in a real extension host', () => {
     assert.ok(peak >= 6 && peak <= 8, `in flight at once: ${peak}`);
     assert.ok(took < 2 * 300 + 400, `${took}ms: requests did not all leave together`);
     assert.strictEqual(bkgaDiagnostics(long.uri).filter((d) => long.getText(d.range) === '되요').length, 6);
+  });
+
+  it('sends the part on screen first when requests have to wait their turn', async () => {
+    const para = (n: number) => `${n}번째 느린 문단. ` + `${n}번 문장을 길게 써 본다. `.repeat(18);
+    const long = await vscode.workspace.openTextDocument({
+      language: 'markdown',
+      content: [...Array(40).keys()].map((n) => para(n + 1)).join('\n\n'),
+    });
+    const shown = await vscode.window.showTextDocument(long);
+    shown.revealRange(new vscode.Range(long.lineCount - 1, 0, long.lineCount - 1, 0), vscode.TextEditorRevealType.AtTop);
+    await sleep(300);
+    const before = (await requests()).length;
+    await vscode.commands.executeCommand('bkga.analyzeDocument');
+    const sent = (await requests()).slice(before);
+    assert.ok(sent.length > 8, `requests: ${sent.length}`);
+    // The first wave (8 at once) is the screen and what is nearest to it.
+    const firstWave = sent.slice(0, 8).map((r) => r.body.document.content).join('\n');
+    assert.ok(firstWave.includes('40번'), 'the paragraph on screen was not in the first wave');
+    assert.ok(!/(^|\n)1번째/.test(firstWave), 'the top of the document went before the screen');
   });
 });
 
