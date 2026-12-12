@@ -11,6 +11,7 @@ export interface BkgaConfig {
   severity: SeveritySetting;
   ignoreWords: string[];
   maxDocumentLength: number;
+  highlightCategories: boolean;
 }
 
 export interface CustomDictionaryConfig {
@@ -37,6 +38,7 @@ export function getConfig(scope?: vscode.Uri): BkgaConfig {
       : 'auto') as SeveritySetting,
     ignoreWords: stringArray(c.get('ignoreWords', [])),
     maxDocumentLength: Math.max(1000, c.get<number>('maxDocumentLength', 200000)),
+    highlightCategories: c.get<boolean>('highlightCategories', true),
   };
 }
 

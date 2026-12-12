@@ -82,3 +82,19 @@ describe('dictionaryCandidate', () => {
     assert.strictEqual(dictionaryCandidate(undefined, 'POS_NNG'), undefined);
   });
 });
+
+describe('inlineDiff and htmlText', () => {
+  const { inlineDiff } = require('../../src/core/diff');
+  const { htmlText } = require('../../src/core/escape');
+  it('isolates the changed characters', () => {
+    assert.deepStrictEqual(inlineDiff('되요.', '돼요.'), { prefix: '', removed: '되', added: '돼', suffix: '요.' });
+    assert.deepStrictEqual(inlineDiff('배울수', '배울 수'), { prefix: '배울', removed: '', added: ' ', suffix: '수' });
+    assert.deepStrictEqual(inlineDiff('😀되요', '😀돼요'), { prefix: '😀', removed: '되', added: '돼', suffix: '요' });
+  });
+  it('turns markup into inert entities', () => {
+    const out = htmlText('<img onerror=x>[a](command:x) **b**');
+    assert.ok(!/[<>\[\]()*]/.test(out));
+    assert.ok(out.includes('img'));
+    assert.strictEqual(htmlText('되요'), '되요');
+  });
+});

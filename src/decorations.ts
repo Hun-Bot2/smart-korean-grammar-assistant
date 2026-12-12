@@ -3,14 +3,15 @@ import { CategoryGroup, categoryInfo, GROUP_COLOR_ID } from './core/categories';
 import { DocIssue } from './diagnostics';
 
 /**
- * The underline itself is VS Code's native diagnostic squiggle (theme-aware and
- * screen-reader accessible). Category colour goes to the overview ruler so the
- * whole document can be scanned at a glance; colour is never the only cue, since
- * the category label is always in the message and the hover.
+ * Three redundant cues per issue, so colour is never the only one:
+ * - the native diagnostic squiggle (severity, screen-reader accessible);
+ * - a faint category tint behind the text (pre-attentive "what kind" at a glance);
+ * - a category mark in the overview ruler (where in the document).
+ * The category name is always spelled out in the hover and Problems view.
  */
 const GROUPS: CategoryGroup[] = ['spelling', 'spacing', 'vocabulary', 'other'];
 
-const decorationTypes = new Map<CategoryGroup, vscode.TextEditorDecorationType>(
+const rulerTypes = new Map<CategoryGroup, vscode.TextEditorDecorationType>(
   GROUPS.map((group) => [
     group,
     vscode.window.createTextEditorDecorationType({
@@ -20,24 +21,39 @@ const decorationTypes = new Map<CategoryGroup, vscode.TextEditorDecorationType>(
   ])
 );
 
-export function applyDecorations(editor: vscode.TextEditor, issues: readonly DocIssue[]): void {
+const tintTypes = new Map<CategoryGroup, vscode.TextEditorDecorationType>(
+  GROUPS.map((group) => [
+    group,
+    vscode.window.createTextEditorDecorationType({
+      backgroundColor: new vscode.ThemeColor(`${GROUP_COLOR_ID[group]}Background`),
+      borderRadius: '2px',
+    }),
+  ])
+);
+
+export function applyDecorations(
+  editor: vscode.TextEditor,
+  issues: readonly DocIssue[],
+  tint: boolean
+): void {
   const ranges = new Map<CategoryGroup, vscode.Range[]>(GROUPS.map((g) => [g, []]));
   for (const issue of issues) {
     ranges.get(categoryInfo(issue.category).group)!.push(issue.range);
   }
-  for (const [group, type] of decorationTypes) {
-    editor.setDecorations(type, ranges.get(group)!);
+  for (const group of GROUPS) {
+    editor.setDecorations(rulerTypes.get(group)!, ranges.get(group)!);
+    editor.setDecorations(tintTypes.get(group)!, tint ? ranges.get(group)! : []);
   }
 }
 
 export function clearDecorations(editor: vscode.TextEditor): void {
-  for (const type of decorationTypes.values()) {
+  for (const type of [...rulerTypes.values(), ...tintTypes.values()]) {
     editor.setDecorations(type, []);
   }
 }
 
 export function disposeDecorations(): void {
-  for (const type of decorationTypes.values()) {
+  for (const type of [...rulerTypes.values(), ...tintTypes.values()]) {
     type.dispose();
   }
 }
