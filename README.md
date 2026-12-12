@@ -10,7 +10,6 @@
 BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai/)의 교정 API를 사용하는 VS Code 확장 프로그램입니다. Markdown 문서의 맞춤법, 띄어쓰기, 표준어 등을 검사하고 수정합니다. 코드, 수식, 링크 주소는 검사하지 않으며, 이미 검사한 문단은 다시 전송하지 않습니다.
 
 <img src="docs/images/hero.gif" width="720" alt="Cmd+K A로 문서 전체를 교정하는 모습">
-<br><sub>시연 영상은 3배속으로 재생됩니다.</sub>
 
 ## 시작하기
 
