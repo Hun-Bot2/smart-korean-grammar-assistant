@@ -443,14 +443,14 @@
     "keybindings": [
       {
         "command": "bkga.fixAll",
-        "key": "ctrl+k g",
-        "mac": "cmd+k g",
+        "key": "ctrl+k a",
+        "mac": "cmd+k a",
         "when": "editorTextFocus && editorLangId == markdown"
       },
       {
         "command": "bkga.analyzeDocument",
-        "key": "ctrl+k a",
-        "mac": "cmd+k a",
+        "key": "ctrl+k g",
+        "mac": "cmd+k g",
         "when": "editorTextFocus && editorLangId == markdown"
       }
     ],
@@ -545,7 +545,7 @@
           {
             "id": "fix",
             "title": "3. 전체 고치기",
-            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `G`를 누르면 그때 문서를 바른으로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
+            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `A`를 누르면 그때 문서를 바른으로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },

@@ -64,7 +64,7 @@ export class StatusBarManager implements vscode.Disposable {
         break;
       default:
         this.item.text = '$(wand) BKGA';
-        this.item.tooltip = '클릭하거나 Cmd/Ctrl+K → G: 문서를 바른으로 보내 전체 고치기.\n입력하는 동안에는 아무것도 보내지 않습니다.';
+        this.item.tooltip = '클릭하거나 Cmd/Ctrl+K → A: 문서를 바른으로 보내 전체 고치기.\n입력하는 동안에는 아무것도 보내지 않습니다.';
     }
     this.item.show();
   }
@@ -94,7 +94,7 @@ export class StatusBarManager implements vscode.Disposable {
         `<span style="color:var(--vscode-bkga-${g});">${bar}</span> ${GROUP_LABEL[g]} ${n}  \n`
       );
     }
-    md.appendMarkdown('\n$(wand) 클릭하거나 `Cmd/Ctrl+K` → `G`로 전체 고치기');
+    md.appendMarkdown('\n$(wand) 클릭하거나 `Cmd/Ctrl+K` → `A`로 전체 고치기');
     return md;
   }
 

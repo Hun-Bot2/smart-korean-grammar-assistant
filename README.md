@@ -7,9 +7,9 @@
 
 **Markdown으로 쓴 한국어 글의 맞춤법·띄어쓰기·표준어를 [바른(Bareun)](https://bareun.ai/) AI로 검사해, 단축키 한 번에 문서 전체를 고칩니다.**
 
-![Cmd+K G 한 번으로 문서 전체가 고쳐지는 모습](docs/images/hero.gif)
+![Cmd+K A 한 번으로 문서 전체가 고쳐지는 모습](docs/images/hero.gif)
 
-- **한 번에 싹 고칩니다.** `Cmd+K` → `G` 한 번이면 문서 전체를 검사하고 바로 고칩니다. 결과가 마음에 안 들면 알림의 **되돌리기**나 `Cmd/Ctrl+Z` 한 번으로 원래대로 돌아갑니다.
+- **한 번에 싹 고칩니다.** `Cmd+K` → `A` 한 번이면 문서 전체를 검사하고 바로 고칩니다. 결과가 마음에 안 들면 알림의 **되돌리기**나 `Cmd/Ctrl+Z` 한 번으로 원래대로 돌아갑니다.
 - **한 번 보낸 문단은 다시 보내지 않습니다.** 입력하는 동안에는 아무것도 보내지 않고, 명령을 실행할 때 새로 쓰거나 고친 문단만 보냅니다. ([자세히](#토큰-걱정-없이))
 - **코드는 건드리지 않습니다.** 코드 블록, 인라인 코드, 링크 주소, front matter는 검사하지도, 전송하지도 않습니다.
 - **한/영 전환 실수도 고칩니다.** `안녕gktpdy`처럼 영문 자판으로 친 한국어를 `안녕하세요`로 고칩니다. 이 검사는 전송 없이 내 컴퓨터에서 합니다.
@@ -40,7 +40,7 @@ BKGA는 [바른(Bareun)](https://bareun.ai/) 한국어 처리 엔진의 교정 �
 
 | 기능 | 내용 |
 |---|---|
-| **전체 고치기** | `Cmd+K` → `G` 한 번에 검사와 수정을 끝내고, 되돌리기 한 번으로 원래대로 |
+| **전체 고치기** | `Cmd+K` → `A` 한 번에 검사와 수정을 끝내고, 되돌리기 한 번으로 원래대로 |
 | **전송 최소화** | 명령을 실행할 때만, 바뀐 문단만 전송 ([아래](#토큰-걱정-없이)) |
 | **Markdown 이해** | 코드 블록, 인라인 코드, 링크 주소, front matter, 수식, HTML을 빼고 글만 검사 |
 | **한/영 전환 검사** | `gktpdy` → `하세요`. 바른이 아니라 BKGA가 내 컴퓨터에서 검사 |
@@ -63,7 +63,7 @@ BKGA는 [바른(Bareun)](https://bareun.ai/) 한국어 처리 엔진의 교정 �
 <details>
 <summary>글로 보기</summary>
 
-1. **명령을 실행할 때만 보냅니다.** 파일을 열거나 입력하거나 저장할 때는 아무것도 보내지 않습니다. `Cmd+K` → `G`(전체 고치기)나 `Cmd+K` → `A`(검사만)를 누른 그때만 보냅니다.
+1. **명령을 실행할 때만 보냅니다.** 파일을 열거나 입력하거나 저장할 때는 아무것도 보내지 않습니다. `Cmd+K` → `A`(전체 고치기)나 `Cmd+K` → `G`(검사만)를 누른 그때만 보냅니다.
 2. **문단 단위로 기억합니다.** 글을 빈 줄 기준 문단으로 나누고, 바른의 답을 문단마다 저장합니다. 다음 실행 때는 내용이 바뀐 문단만 보냅니다.
 3. **BKGA가 고친 문단은 다시 보내지 않습니다.** 전체 고치기가 바른의 제안대로 고친 문단은 "이미 검사한 문단"으로 저장합니다. 고친 직후 다시 검사해도 보내는 것이 없습니다.
 4. **VS Code를 다시 켜도 기억합니다.** 검사 결과를 이 컴퓨터의 VS Code 확장 저장소에 보관합니다(`bkga.rememberResults`). 저장할 때 문단 원문 대신 해시값(SHA-256)을 열쇠로 씁니다.
@@ -89,9 +89,9 @@ BKGA는 [바른(Bareun)](https://bareun.ai/) 한국어 처리 엔진의 교정 �
 
 1. **API 키 발급:** [bareun.ai](https://bareun.ai/)에 가입하고 API 키를 복사합니다.
 2. **키 저장:** `Cmd/Ctrl+Shift+P` → **BKGA: API 키 설정** → 붙여넣기.
-3. **고치기:** Markdown 파일에서 `Cmd+K` → `G` (Windows/Linux는 `Ctrl+K` → `G`). 상태 표시줄의 **BKGA**를 클릭해도 됩니다.
+3. **고치기:** Markdown 파일에서 `Cmd+K` → `A` (Windows/Linux는 `Ctrl+K` → `A`). 상태 표시줄의 **BKGA**를 클릭해도 됩니다.
 
-> 단축키는 `Cmd+K`를 누르고 손을 뗀 뒤 `G`를 누릅니다(G는 Grammar). 검사만 하려면 `Cmd+K` → `A`. 두 단축키 모두 VS Code 기본 단축키와 겹치지 않습니다.
+> 단축키는 `Cmd+K`를 누르고 손을 뗀 뒤 `G`를 누릅니다(A는 All, 전부). 검사만 하려면 `Cmd+K` → `G`. 두 단축키 모두 VS Code 기본 단축키와 겹치지 않습니다.
 
 설치하면 시작 안내가 열립니다. 다시 보려면 `Cmd/Ctrl+Shift+P` → **BKGA: 시작 안내 열기**.
 
@@ -101,8 +101,8 @@ BKGA는 [바른(Bareun)](https://bareun.ai/) 한국어 처리 엔진의 교정 �
 
 | 하고 싶은 것 | 방법 |
 |---|---|
-| **문서 전체 고치기** | `Cmd+K` → `G`, 상태 표시줄 **BKGA** 클릭, 또는 우클릭 → *전체 고치기* |
-| 고치기 전에 무엇이 바뀔지 보기 | `Cmd+K` → `A` (검사만 하기: 밑줄로 표시하고 고치지 않음) |
+| **문서 전체 고치기** | `Cmd+K` → `A`, 상태 표시줄 **BKGA** 클릭, 또는 우클릭 → *전체 고치기* |
+| 고치기 전에 무엇이 바뀔지 보기 | `Cmd+K` → `G` (검사만 하기: 밑줄로 표시하고 고치지 않음) |
 | 목록에서 골라서 고치기 | 명령 팔레트 → **BKGA: 목록으로 검토 후 고치기** |
 | 되돌리기 | 고친 뒤 뜨는 알림의 **되돌리기**, 또는 `Cmd/Ctrl+Z` 한 번 |
 
@@ -174,8 +174,8 @@ BKGA는 [바른(Bareun)](https://bareun.ai/) 한국어 처리 엔진의 교정 �
 
 | 단축키 | 명령 |
 |---|---|
-| `Cmd+K` → `G` | **전체 고치기** |
-| `Cmd+K` → `A` | 검사만 하기 (밑줄로 표시) |
+| `Cmd+K` → `A` | **전체 고치기** |
+| `Cmd+K` → `G` | 검사만 하기 (밑줄로 표시) |
 
 사용자 사전 보기, 켜기/끄기 같은 나머지 명령은 명령 팔레트에서 `BKGA:`로 찾을 수 있습니다. 단축키를 바꾸려면 `Cmd/Ctrl+K Cmd/Ctrl+S`(키보드 단축키 설정)에서 `bkga`를 검색하세요.
 
@@ -210,9 +210,9 @@ BKGA는 [바른(Bareun)](https://bareun.ai/) 한국어 처리 엔진의 교정 �
 
 ## English
 
-**BKGA** fixes Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API, in one keystroke: `Cmd/Ctrl+K` → `G` checks the whole document and applies every fix; one undo reverts it. Nothing is sent while you type or when a file is opened: text goes to Bareun only when you run a command, and only paragraphs that are new or changed are sent. Paragraphs BKGA just fixed are remembered as checked, and results survive restarts (keyed by SHA-256 of the paragraph). The Bareun API provides the corrections, explanations, rule references and the custom dictionary; BKGA adds one-key fixing, minimal sending, Markdown awareness, 한/영 keyboard-slip detection (local), offset mapping, and the visual feedback. Code blocks, inline code, links and front matter are never checked or sent. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is fixed locally. `Cmd/Ctrl+K` → `A` only underlines what would change. Your API key is kept in the OS keychain via VS Code SecretStorage.
+**BKGA** fixes Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API, in one keystroke: `Cmd/Ctrl+K` → `A` checks the whole document and applies every fix; one undo reverts it. Nothing is sent while you type or when a file is opened: text goes to Bareun only when you run a command, and only paragraphs that are new or changed are sent. Paragraphs BKGA just fixed are remembered as checked, and results survive restarts (keyed by SHA-256 of the paragraph). The Bareun API provides the corrections, explanations, rule references and the custom dictionary; BKGA adds one-key fixing, minimal sending, Markdown awareness, 한/영 keyboard-slip detection (local), offset mapping, and the visual feedback. Code blocks, inline code, links and front matter are never checked or sent. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is fixed locally. `Cmd/Ctrl+K` → `G` only underlines what would change. Your API key is kept in the OS keychain via VS Code SecretStorage.
 
-Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set API Key) → press `Cmd/Ctrl+K` → `G` in a Markdown file.
+Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set API Key) → press `Cmd/Ctrl+K` → `A` in a Markdown file.
 
 ---
 
