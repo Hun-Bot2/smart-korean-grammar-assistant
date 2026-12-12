@@ -211,14 +211,6 @@ BKGA는 [바른AI(Bareun AI)](https://bareun.ai/) 한국어 처리 엔진의 교
 
 ---
 
-## English
-
-**BKGA** fixes Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API, in one keystroke: `Cmd/Ctrl+K` → `A` checks the whole document and applies every fix; one undo reverts it. Nothing is sent while you type or when a file is opened: text goes to Bareun only when you run a command, and only paragraphs that are new or changed are sent. Paragraphs BKGA just fixed are remembered as checked, and results survive restarts (keyed by SHA-256 of the paragraph). The Bareun API provides the corrections, explanations, rule references and the custom dictionary; BKGA adds one-key fixing, minimal sending, Markdown awareness, 한/영 keyboard-slip detection (local), offset mapping, and the visual feedback. Code blocks, inline code, links and front matter are never checked or sent. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is fixed locally. `Cmd/Ctrl+K` → `G` only underlines what would change. Your API key is kept in the OS keychain via VS Code SecretStorage.
-
-Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set API Key) → press `Cmd/Ctrl+K` → `A` in a Markdown file.
-
----
-
 ## 기여
 
 버그 리포트, 기능 제안, 풀 리퀘스트를 환영합니다.
