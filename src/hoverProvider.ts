@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import { categoryInfo } from './core/categories';
-import { escapeMarkdown, inlineCode } from './core/escape';
+import { categoryInfo, GROUP_COLOR_ID } from './core/categories';
+import { inlineDiff } from './core/diff';
+import { escapeMarkdown, htmlText, inlineCode } from './core/escape';
 import { CustomDictionaryService } from './customDictionary';
 import { DICT_CATEGORY_LABELS, dictionaryCandidate, stripPunctuation } from './customDictionaryMeta';
 import { DIAGNOSTIC_SOURCE, DiagnosticsManager } from './diagnostics';
@@ -26,6 +27,29 @@ function encodeArgs(args: unknown): string {
   );
 }
 
+/** ThemeColor id → the CSS variable VS Code defines for it ('bkga.spelling' → var(--vscode-bkga-spelling)). */
+function themeVar(colorId: string): string {
+  return `var(--vscode-${colorId.replace(/\./g, '-')})`;
+}
+
+function visible(text: string): string {
+  return text.length > 0 && text.trim() === '' ? '␣'.repeat(text.length) : text;
+}
+
+/** '되요.' → '돼요.' with only 되 / 돼 highlighted, in theme-aware diff colours. */
+function renderChange(original: string, suggestion: string): string {
+  const d = inlineDiff(original, suggestion);
+  const del = d.removed
+    ? `<span style="background-color:${themeVar('bkga.removedBackground')};">${htmlText(visible(d.removed))}</span>`
+    : '';
+  const ins = d.added
+    ? `<span style="background-color:${themeVar('bkga.insertedBackground')};">${htmlText(visible(d.added))}</span>`
+    : '';
+  const pre = htmlText(d.prefix);
+  const suf = htmlText(d.suffix);
+  return `**${pre}${del}${suf}** &nbsp;→&nbsp; **${pre}${ins}${suf}**`;
+}
+
 /**
  * Details on demand: the hover appears only over a flagged span, and carries the
  * category, the change, Bareun's explanation and one-click actions.
@@ -47,15 +71,18 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
 
     const md = new vscode.MarkdownString(undefined, true);
     md.isTrusted = { enabledCommands: HOVER_COMMANDS };
-    md.supportHtml = false;
+    // HTML is on only for coloured <span>s; all text goes through htmlText().
+    md.supportHtml = true;
 
     const info = categoryInfo(issue.category);
-    md.appendMarkdown(`**${escapeMarkdown(info.label)}** · BKGA\n\n`);
+    md.appendMarkdown(
+      `<span style="color:${themeVar(GROUP_COLOR_ID[info.group])};">●</span> **${htmlText(info.label)}**\n\n`
+    );
 
     const original = document.getText(diag.range);
     const links: string[] = [];
     issue.suggestions.slice(0, 3).forEach((s, i) => {
-      md.appendMarkdown(`${i === 0 ? '' : '또는 '}${inlineCode(original)} → ${inlineCode(s)}\n\n`);
+      md.appendMarkdown(`${i === 0 ? '' : '또는 '}${renderChange(original, s)}\n\n`);
       links.push(
         commandLink('check', i === 0 ? '수정' : `'${s.slice(0, 20)}'(으)로 수정`, 'bkga.applySuggestion', {
           uri: document.uri.toString(),
@@ -68,14 +95,12 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
       );
     });
 
-    if (issue.help?.comment) {
-      md.appendText(issue.help.comment);
-      md.appendMarkdown('\n\n');
-    }
+    // Bareun's explanation is already the diagnostic message VS Code shows
+    // right above this hover, so only the rule reference is added here.
     if (issue.help?.ruleArticle) {
-      md.appendMarkdown('_근거: ');
-      md.appendText(issue.help.ruleArticle);
-      md.appendMarkdown('_\n\n');
+      md.appendMarkdown(
+        `<span style="color:var(--vscode-descriptionForeground);">근거: ${htmlText(issue.help.ruleArticle)}</span>\n\n`
+      );
     }
 
     const ignoreWord = stripPunctuation(original);

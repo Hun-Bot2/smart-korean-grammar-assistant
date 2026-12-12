@@ -41,7 +41,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const state = manager.getState(editor.document.uri);
       if (state && (state.status === 'ok' || state.status === 'analyzing' || state.status === 'error')) {
         const shown = new Set(manager.getDiagnostics(editor.document.uri).map((d) => manager.getIssue(d)));
-        applyDecorations(editor, state.issues.filter((i) => shown.has(i)));
+        applyDecorations(
+          editor,
+          state.issues.filter((i) => shown.has(i)),
+          getConfig(editor.document.uri).highlightCategories
+        );
       } else {
         clearDecorations(editor);
       }

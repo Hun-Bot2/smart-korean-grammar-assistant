@@ -92,8 +92,10 @@ describe('BKGA in a real extension host', () => {
       .flatMap((h) => h.contents)
       .map((c) => (typeof c === 'string' ? c : (c as vscode.MarkdownString).value))
       .join('\n');
-    assert.ok(text.includes('돼요'), text);
-    assert.ok(text.includes('준말'), text);
+    assert.ok(text.includes('insertedBackground);">돼</span>요'), text);
+    assert.ok(text.includes('35'), text); // rule reference (entity-encoded digits stay as-is)
+    assert.ok(!text.includes('준말'), 'help text is already the diagnostic message');
+    assert.ok(text.includes('bkga-removedBackground') && text.includes('bkga-insertedBackground'), text);
     for (const m of text.matchAll(/command:([\w.]+)/g)) {
       assert.ok(m[1].startsWith('bkga.'), m[1]);
     }

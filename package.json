@@ -100,6 +100,12 @@
           ],
           "description": "문제의 심각도 표시 방식."
         },
+        "bkga.highlightCategories": {
+          "type": "boolean",
+          "default": true,
+          "order": 21,
+          "description": "문제가 있는 부분에 분류별 옅은 배경색을 칠합니다 (맞춤법 주황, 띄어쓰기 하늘, 어휘 분홍, 기타 회색)."
+        },
         "bkga.includePaths": {
           "type": "array",
           "items": {
@@ -236,6 +242,60 @@
           "dark": "#999999",
           "light": "#666666",
           "highContrast": "#CCCCCC"
+        }
+      },
+      {
+        "id": "bkga.spellingBackground",
+        "description": "본문 배경: 맞춤법·오탈자",
+        "defaults": {
+          "dark": "#E69F0030",
+          "light": "#E69F0033",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.spacingBackground",
+        "description": "본문 배경: 띄어쓰기",
+        "defaults": {
+          "dark": "#56B4E930",
+          "light": "#0072B226",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.vocabularyBackground",
+        "description": "본문 배경: 표준어·외래어·혼동 단어",
+        "defaults": {
+          "dark": "#CC79A730",
+          "light": "#CC79A733",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.otherBackground",
+        "description": "본문 배경: 문장·확인 필요·기타",
+        "defaults": {
+          "dark": "#99999926",
+          "light": "#66666620",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.removedBackground",
+        "description": "호버: 고칠 글자 배경",
+        "defaults": {
+          "dark": "#F8514966",
+          "light": "#FFCECB",
+          "highContrast": "#F85149"
+        }
+      },
+      {
+        "id": "bkga.insertedBackground",
+        "description": "호버: 바뀔 글자 배경",
+        "defaults": {
+          "dark": "#2EA04366",
+          "light": "#ACEEBB",
+          "highContrast": "#2EA043"
         }
       }
     ],
