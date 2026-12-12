@@ -268,11 +268,13 @@ describe('BKGA in a real extension host', () => {
     await vscode.commands.executeCommand('bkga.analyzeDocument');
     const took = Date.now() - t0;
     const sent = (await requests()).slice(before);
-    assert.strictEqual(sent.length, 6, 'one paragraph (~500 chars) per request');
-    assert.ok(sent.every((r) => r.body.document.content.length <= 800));
+    // ~3k characters: long paragraphs are cut between sentences and spread
+    // over at most 8 requests that all leave at once.
+    assert.ok(sent.length >= 6 && sent.length <= 8, `requests: ${sent.length}`);
+    assert.ok(sent.every((r) => r.body.document.content.length <= 400));
     const peak = Number(await (await fetch(`http://127.0.0.1:${port}/__peak`)).text());
-    assert.ok(peak >= 2 && peak <= 4, `in flight at once: ${peak}`);
-    assert.ok(took < 6 * 300, `${took}ms: requests ran one by one`);
+    assert.ok(peak >= 6 && peak <= 8, `in flight at once: ${peak}`);
+    assert.ok(took < 2 * 300 + 400, `${took}ms: requests did not all leave together`);
     assert.strictEqual(bkgaDiagnostics(long.uri).filter((d) => long.getText(d.range) === '되요').length, 6);
   });
 });

@@ -1,7 +1,13 @@
 import * as vscode from 'vscode';
 import { BareunError, correctError } from './bareunClient';
 import { getConfig, getCustomDictionaryConfig, SeveritySetting } from './config';
-import { DEFAULT_BAREUN_REVISION_ENDPOINT, MAX_BATCH_CHARS, PARALLEL_REQUESTS } from './constants';
+import {
+  DEFAULT_BAREUN_REVISION_ENDPOINT,
+  MAX_BATCH_CHARS,
+  MAX_UNIT_CHARS,
+  MIN_BATCH_CHARS,
+  PARALLEL_REQUESTS,
+} from './constants';
 import { Batch, buildBatches, splitBatch, splitBatchIssues } from './core/batch';
 import { runQueue } from './core/queue';
 import { Issue } from './core/bareunResponse';
@@ -9,7 +15,7 @@ import { categoryInfo } from './core/categories';
 import { validateEndpoint } from './core/endpoint';
 import { shouldIgnoreSnippet } from './core/filters';
 import { findKeyboardSlips } from './core/hanEng';
-import { intersectsAny, Segmentation, segmentMarkdown } from './core/markdown';
+import { intersectsAny, Segmentation, segmentMarkdown, splitIntoUnits } from './core/markdown';
 import { Credentials } from './credentials';
 import { DOMAIN_NAME_PATTERN, stripPunctuation } from './customDictionaryMeta';
 import { log } from './logger';
@@ -122,7 +128,7 @@ export class DiagnosticsManager implements vscode.Disposable {
     }
     const text = doc.getText();
     const remote = state.issues.filter((i) => i.category !== 'KEYBOARD');
-    for (const block of segmentMarkdown(text).blocks) {
+    for (const block of splitIntoUnits(text, segmentMarkdown(text), MAX_UNIT_CHARS)) {
       const hash = ResultStore.key(prefix, text.slice(block.start, block.end));
       if (this.cache.has(hash)) {
         continue;
@@ -253,7 +259,28 @@ export class DiagnosticsManager implements vscode.Disposable {
 
     const segmentation = segmentMarkdown(text);
     const local = this.localIssues(doc, segmentation);
-    const blockTexts = segmentation.blocks.map((b) => text.slice(b.start, b.end));
+    // Pieces sent and remembered: paragraphs, long ones cut between sentences.
+    const units = splitIntoUnits(text, segmentation, MAX_UNIT_CHARS);
+    const blockTexts = units.map((b) => text.slice(b.start, b.end));
+    const collect = (): DocIssue[] => {
+      const out: DocIssue[] = [];
+      units.forEach((block, i) => {
+        for (const rel of blockIssues[i] ?? []) {
+          const start = block.start + rel.start;
+          const end = block.start + rel.end;
+          if (intersectsAny(start, end, segmentation.excluded)) {
+            continue;
+          }
+          out.push({
+            ...rel,
+            start,
+            end,
+            range: new vscode.Range(doc.positionAt(start), doc.positionAt(end)),
+          });
+        }
+      });
+      return out;
+    };
     this.lastPrefix.set(key, cachePrefix);
     const blockKeys = blockTexts.map((t) => ResultStore.key(cachePrefix, t));
     const blockIssues: (Issue[] | undefined)[] = await Promise.all(
@@ -265,11 +292,21 @@ export class DiagnosticsManager implements vscode.Disposable {
       .filter(({ i }) => blockIssues[i] === undefined);
 
     const missingTexts = missing.map((m) => m.t);
-    const batches = buildBatches(missingTexts, MAX_BATCH_CHARS);
+    // Size requests so they all leave together: what is to be sent, spread over
+    // a little fewer than PARALLEL_REQUESTS (greedy packing leaves some room in
+    // each), within [MIN, MAX]. Then the check takes about as long
+    // as one small request instead of several in a row.
+    const toSend = missingTexts.reduce((n, t) => n + t.length, 0);
+    const batchChars = Math.min(
+      MAX_BATCH_CHARS,
+      Math.max(MIN_BATCH_CHARS, Math.ceil(toSend / (PARALLEL_REQUESTS - 2)))
+    );
+    const batches = buildBatches(missingTexts, batchChars);
     let total = batches.length;
     let done = 0;
     let skipped = 0;
     const retried = new Set<Batch>();
+    const sendStarted = Date.now();
     if (total > 0) {
       progress?.(0, total);
     }
@@ -287,6 +324,10 @@ export class DiagnosticsManager implements vscode.Disposable {
             const { i } = missing[missingIndex];
             this.cache.set(blockKeys[i], issues);
             blockIssues[i] = issues;
+          }
+          // Underline what has come back so far instead of waiting for the slowest piece.
+          if (doc.version === version && !controller.signal.aborted) {
+            this.publish(doc, [...collect(), ...local].sort((x, y) => x.start - y.start));
           }
         } catch (err) {
           if (!(err instanceof BareunError)) {
@@ -338,6 +379,12 @@ export class DiagnosticsManager implements vscode.Disposable {
       return this.getState(doc.uri);
     }
 
+    if (total > 0) {
+      log.info(
+        `Check: ${toSend} chars in ${total} requests (≤${batchChars} chars, ${PARALLEL_REQUESTS} at once), ` +
+          `${blockTexts.length - missing.length}/${blockTexts.length} pieces from stored results, ${Date.now() - sendStarted}ms`
+      );
+    }
     if (this.inflight.get(key) === controller) {
       this.inflight.delete(key);
     }
@@ -353,22 +400,7 @@ export class DiagnosticsManager implements vscode.Disposable {
       return undefined;
     }
 
-    const issues: DocIssue[] = [];
-    segmentation.blocks.forEach((block, i) => {
-      for (const rel of blockIssues[i] ?? []) {
-        const start = block.start + rel.start;
-        const end = block.start + rel.end;
-        if (intersectsAny(start, end, segmentation.excluded)) {
-          continue;
-        }
-        issues.push({
-          ...rel,
-          start,
-          end,
-          range: new vscode.Range(doc.positionAt(start), doc.positionAt(end)),
-        });
-      }
-    });
+    const issues = collect();
 
     issues.push(...local);
     issues.sort((x, y) => x.start - y.start);
