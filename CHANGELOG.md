@@ -17,6 +17,7 @@ Smart Korean Grammar Assistant 확장 프로그램의 모든 주요 변경 사�
 - Workspace Trust를 지원합니다. 제한 모드에서는 워크스페이스의 사용자 사전 설정을 무시합니다.
 
 ### Fixed | 수정
+- 설정에 새 API 키를 넣어도 보안 저장소에 남아 있던 이전 키가 계속 쓰이던 문제를 고쳤습니다. 이제 새로 입력한 키가 이전 키를 대체하고, 실행 중에 입력해도 바로 옮겨집니다.
 - 이모지 등이 있는 문서에서 밑줄과 수정 위치가 어긋나던 문제(UTF-32/UTF-16 오프셋 불일치). 선택 영역 수정이 엉뚱한 텍스트를 바꿀 수 있었습니다.
 - 사용자 사전이 검사에 적용되지 않던 문제: 이제 `custom_dict_names`를 함께 보냅니다.
 - 실제 바른 카테고리(`GRAMMER`, `WORD`, `TYPO`, `SPACING`, `STANDARD`, `FOREIGN_WORD`, `CONFUSABLE_WORDS`, `SENTENCE`, `CONFIRM`)에 맞게 분류를 고쳤습니다. 오탈자가 호버에서 "기타"로 보이던 문제도 함께 해결했습니다.
