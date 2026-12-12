@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { categoryInfo } from './core/categories';
 import { nonOverlapping } from './core/textEdits';
 import { DIAGNOSTIC_SOURCE, DiagnosticsManager, DocIssue } from './diagnostics';
-import { applyFixes, clearFixMarks, seconds } from './fixFeedback';
+import { applyFixes, checkProgress, clearFixMarks, seconds } from './fixFeedback';
 
 interface ReviewItem extends vscode.QuickPickItem {
   issue: DocIssue;
@@ -32,7 +32,7 @@ export async function reviewAndApply(
   // Paragraphs already checked and unchanged come from the cache, not the network.
   state = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Window, title: 'BKGA 검사 중' },
-    () => manager.analyze(doc)
+    (p) => manager.analyze(doc, checkProgress(p))
   );
   const checkMs = Date.now() - startedAt;
   if (!state || (state.status !== 'ok' && state.status !== 'noKey')) {

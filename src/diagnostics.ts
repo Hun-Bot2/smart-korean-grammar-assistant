@@ -1,8 +1,9 @@
 import * as vscode from 'vscode';
 import { BareunError, correctError } from './bareunClient';
 import { getConfig, getCustomDictionaryConfig, SeveritySetting } from './config';
-import { DEFAULT_BAREUN_REVISION_ENDPOINT, MAX_BATCH_CHARS } from './constants';
-import { buildBatches, splitBatchIssues } from './core/batch';
+import { DEFAULT_BAREUN_REVISION_ENDPOINT, MAX_BATCH_CHARS, PARALLEL_REQUESTS } from './constants';
+import { Batch, buildBatches, splitBatch, splitBatchIssues } from './core/batch';
+import { runQueue } from './core/queue';
 import { Issue } from './core/bareunResponse';
 import { categoryInfo } from './core/categories';
 import { validateEndpoint } from './core/endpoint';
@@ -191,7 +192,14 @@ export class DiagnosticsManager implements vscode.Disposable {
     }
   }
 
-  async analyze(doc: vscode.TextDocument): Promise<DocState | undefined> {
+  /**
+   * Check the document. Only paragraphs without a stored result are sent, in
+   * small requests that run in parallel; `progress` hears (done, total) requests.
+   */
+  async analyze(
+    doc: vscode.TextDocument,
+    progress?: (done: number, total: number) => void
+  ): Promise<DocState | undefined> {
     const key = doc.uri.toString();
     const config = getConfig(doc.uri);
     const version = doc.version;
@@ -256,21 +264,61 @@ export class DiagnosticsManager implements vscode.Disposable {
       .map((t, i) => ({ t, i }))
       .filter(({ i }) => blockIssues[i] === undefined);
 
+    const missingTexts = missing.map((m) => m.t);
+    const batches = buildBatches(missingTexts, MAX_BATCH_CHARS);
+    let total = batches.length;
+    let done = 0;
+    let skipped = 0;
+    const retried = new Set<Batch>();
+    if (total > 0) {
+      progress?.(0, total);
+    }
     try {
-      for (const batch of buildBatches(
-        missing.map((m) => m.t),
-        MAX_BATCH_CHARS
-      )) {
-        const found = await correctError(endpoint.url, apiKey, batch.content, {
-          customDictNames: dictNames,
-          signal: controller.signal,
-        });
-        for (const [missingIndex, issues] of splitBatchIssues(batch, found)) {
-          const { i } = missing[missingIndex];
-          this.cache.set(blockKeys[i], issues);
-          blockIssues[i] = issues;
+      await runQueue(batches, PARALLEL_REQUESTS, async (batch, queue) => {
+        const started = Date.now();
+        try {
+          const found = await correctError(endpoint.url, apiKey, batch.content, {
+            customDictNames: dictNames,
+            signal: controller.signal,
+          });
+          // Stored as each answer arrives: if a later request fails, a rerun
+          // sends only what is left.
+          for (const [missingIndex, issues] of splitBatchIssues(batch, found)) {
+            const { i } = missing[missingIndex];
+            this.cache.set(blockKeys[i], issues);
+            blockIssues[i] = issues;
+          }
+        } catch (err) {
+          if (!(err instanceof BareunError)) {
+            throw err;
+          }
+          const slow = err.kind === 'timeout' || (err.kind === 'http' && (err.status ?? 0) >= 500);
+          if (slow && batch.parts.length > 1) {
+            // Too much at once for the server: try the two halves instead.
+            log.warn(`Splitting a ${batch.content.length}-char request after ${Date.now() - started}ms`);
+            for (const half of splitBatch(batch, missingTexts)) {
+              queue.push(half);
+            }
+            total += 1;
+            progress?.(done, total);
+            return;
+          }
+          if (slow) {
+            // One paragraph Bareun could not answer in time: show the rest.
+            skipped += batch.parts.length;
+          } else if (err.kind === 'rateLimit' && !retried.has(batch)) {
+            retried.add(batch);
+            queue.setLimit(1);
+            await new Promise((r) => setTimeout(r, 2000));
+            queue.push(batch);
+            return;
+          } else {
+            throw err;
+          }
         }
-      }
+        done += 1;
+        progress?.(done, total);
+      });
     } catch (err) {
       if (this.inflight.get(key) === controller) {
         this.inflight.delete(key);
@@ -326,6 +374,15 @@ export class DiagnosticsManager implements vscode.Disposable {
     issues.sort((x, y) => x.start - y.start);
 
     this.notifiedError = undefined;
+    if (skipped > 0) {
+      const action = '로그 보기';
+      void vscode.window
+        .showWarningMessage(
+          `BKGA: 문단 ${skipped}개는 바른 서버 응답이 늦어 이번에 검사하지 못했습니다. 나머지 결과는 표시했고, 다시 실행하면 그 문단만 보냅니다.`,
+          action
+        )
+        .then((choice) => choice === action && log.show());
+    }
     const state: DocState = { status: 'ok', version, issues };
     this.publish(doc, issues);
     this.setState(doc.uri, state);

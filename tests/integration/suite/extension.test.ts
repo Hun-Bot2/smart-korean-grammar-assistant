@@ -255,5 +255,25 @@ describe('BKGA in a real extension host', () => {
     assert.ok(entries.every(([k]) => /^[0-9a-f]{64}$/.test(k)));
     assert.ok(!raw.includes('새로 쓴 문단'), 'paragraph text must not be stored');
   });
+
+  it('sends a long document as small requests at the same time', async () => {
+    const para = (n: number) => `${n}번 느린 문단입니다. ` + '오늘은 글을 고친다. '.repeat(40) + '되요';
+    const long = await vscode.workspace.openTextDocument({
+      language: 'markdown',
+      content: [1, 2, 3, 4, 5, 6].map(para).join('\n\n'),
+    });
+    await vscode.window.showTextDocument(long);
+    const before = (await requests()).length;
+    const t0 = Date.now();
+    await vscode.commands.executeCommand('bkga.analyzeDocument');
+    const took = Date.now() - t0;
+    const sent = (await requests()).slice(before);
+    assert.strictEqual(sent.length, 6, 'one paragraph (~500 chars) per request');
+    assert.ok(sent.every((r) => r.body.document.content.length <= 800));
+    const peak = Number(await (await fetch(`http://127.0.0.1:${port}/__peak`)).text());
+    assert.ok(peak >= 2 && peak <= 4, `in flight at once: ${peak}`);
+    assert.ok(took < 6 * 300, `${took}ms: requests ran one by one`);
+    assert.strictEqual(bkgaDiagnostics(long.uri).filter((d) => long.getText(d.range) === '되요').length, 6);
+  });
 });
 

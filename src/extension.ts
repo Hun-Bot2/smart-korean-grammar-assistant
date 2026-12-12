@@ -11,7 +11,7 @@ import { CursorActions } from './cursorActions';
 import { applyDecorations, applyInlineHints, clearDecorations, disposeDecorations } from './decorations';
 import { DiagnosticsManager } from './diagnostics';
 import { ResultStore } from './resultStore';
-import { clearFixMarks, groupCounts, registerFixFeedback, seconds } from './fixFeedback';
+import { checkProgress, clearFixMarks, groupCounts, registerFixFeedback, seconds } from './fixFeedback';
 import { BkgaHoverProvider } from './hoverProvider';
 import { initLogger, log } from './logger';
 import { applySuggestion, reviewAndApply } from './review';
@@ -194,7 +194,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const startedAt = Date.now();
     const state = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Window, title: 'BKGA 검사 중' },
-      () => manager.analyze(doc)
+      (p) => manager.analyze(doc, checkProgress(p))
     );
     if (state?.status === 'noKey' && state.issues.length === 0) {
       vscode.commands.executeCommand('bkga.setApiKey');

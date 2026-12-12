@@ -6,8 +6,16 @@ export const DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT =
 
 export const BAREUN_SIGNUP_URL = 'https://bareun.ai/';
 
-/** Max characters per CorrectError request. */
-export const MAX_BATCH_CHARS = 8000;
+/**
+ * Max characters per CorrectError request. Bareun's time grows with how many
+ * mistakes a text has (a 1.1k-character diary took 9s, a whole page timed
+ * out), so a document goes out as several small requests at once instead of
+ * one big one.
+ */
+export const MAX_BATCH_CHARS = 800;
 
-export const REQUEST_TIMEOUT_MS = 15000;
+/** Requests in flight at once for one check. Drops to 1 if Bareun answers 429. */
+export const PARALLEL_REQUESTS = 4;
+
+export const REQUEST_TIMEOUT_MS = 20000;
 
