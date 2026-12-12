@@ -1,0 +1,87 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="_style.css"></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img"
+  aria-label="바른AI API는 교정 엔진과 결과를 제공하고, BKGA는 내 컴퓨터에서 전송 최소화, Markdown 처리, 한/영 검사, 시각화, 전체 고치기를 더한다">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+  </defs>
+  <rect width="1200" height="640" fill="#ffffff"/>
+  <text x="40" y="52" class="t-title">바른AI API가 하는 일, BKGA가 더한 일</text>
+  <text x="40" y="78" class="t-s">왼쪽은 내 컴퓨터(VS Code), 오른쪽은 바른AI 서버입니다. 파란 화살표만 네트워크를 지나갑니다.</text>
+
+  <!-- BKGA -->
+  <rect x="40" y="105" width="640" height="500" rx="16" class="frame"/>
+  <text x="68" y="145" class="t-title">BKGA</text>
+  <text x="150" y="145" class="t-s">내 컴퓨터 · VS Code 확장</text>
+
+  <rect x="68" y="168" width="584" height="64" rx="10" fill="#1f2328"/>
+  <text x="88" y="196" class="t-h" style="fill:#ffffff">⌘K A 전체 고치기 <tspan class="t-s" style="font-weight:400;fill:#d0d7de">(Windows/Linux: Ctrl+K A)</tspan></text>
+  <text x="88" y="218" class="t-s" style="fill:#d0d7de">검사와 수정을 한 번에 · 되돌리기 한 번 · 고친 자리 표시 · 전/후 비교</text>
+
+  <rect x="68" y="244" width="284" height="80" rx="10" class="card"/>
+  <text x="88" y="272" class="t-h">전송 최소화</text>
+  <text x="88" y="296" class="t-s">명령 실행 때만 · 바뀐 문단만</text>
+  <text x="88" y="314" class="t-s">결과 저장(SHA-256 열쇠)</text>
+
+  <rect x="368" y="244" width="284" height="80" rx="10" class="card"/>
+  <text x="388" y="272" class="t-h">Markdown 이해</text>
+  <text x="388" y="296" class="t-s">코드·링크 주소·front matter·</text>
+  <text x="388" y="314" class="t-s">수식·HTML은 빼고 글만</text>
+
+  <rect x="68" y="336" width="284" height="80" rx="10" class="card"/>
+  <text x="88" y="364" class="t-h">한/영 전환 검사</text>
+  <text x="88" y="388" class="t-code">gktpdy → 하세요</text>
+  <text x="88" y="406" class="t-s">전송 없이 내 컴퓨터에서</text>
+
+  <rect x="368" y="336" width="284" height="80" rx="10" class="card"/>
+  <text x="388" y="364" class="t-h">정확한 위치</text>
+  <text x="388" y="388" class="t-s">이모지가 섞여도 밑줄이 맞게</text>
+  <text x="388" y="406" class="t-s">UTF-32 ↔ UTF-16 위치 변환</text>
+
+  <rect x="68" y="428" width="284" height="80" rx="10" class="card"/>
+  <text x="88" y="456" class="t-h">결과 시각화</text>
+  <text x="88" y="480" class="t-s">분류 이름 · 개수 막대</text>
+  <text x="88" y="498" class="t-s">걸린 시간 · 커서 줄 수정안</text>
+
+  <rect x="368" y="428" width="284" height="80" rx="10" class="card"/>
+  <text x="388" y="456" class="t-h">빼 둘 단어</text>
+  <text x="388" y="480" class="t-s">무시 목록 · 사전 추가 화면</text>
+  <text x="388" y="498" class="t-s">바른AI가 추천한 사전이 맨 위</text>
+
+  <rect x="68" y="520" width="584" height="64" rx="10" class="card"/>
+  <text x="88" y="548" class="t-h">보안</text>
+  <text x="88" y="570" class="t-s">API 키는 OS 보안 저장소 · https만 허용 · 로그에 글 내용을 남기지 않음</text>
+
+  <!-- arrows: the only colour -->
+  <path d="M688,300 L800,300" class="net" marker-end="url(#ab)"/>
+  <text x="744" y="286" class="t-s t-accent" text-anchor="middle" style="font-weight:700">바뀐 문단만</text>
+  <path d="M800,420 L688,420" class="net" marker-end="url(#ab)"/>
+  <text x="744" y="446" class="t-s t-accent" text-anchor="middle" style="font-weight:700">교정 결과</text>
+
+  <!-- Bareun -->
+  <rect x="810" y="105" width="350" height="500" rx="16" class="frame-g"/>
+  <text x="838" y="145" class="t-title">바른AI API</text>
+  <text x="985" y="145" class="t-s">서버 · api.bareun.ai</text>
+
+  <rect x="838" y="168" width="294" height="96" rx="10" class="card-w"/>
+  <text x="858" y="196" class="t-h">교정 엔진</text>
+  <text x="858" y="220" class="t-s">맞춤법(어법·단어) · 오탈자</text>
+  <text x="858" y="240" class="t-s">띄어쓰기 · 표준어 · 외래어 표기</text>
+  <text x="858" y="258" class="t-s">혼동 단어 · 문장</text>
+
+  <rect x="838" y="276" width="294" height="64" rx="10" class="card-w"/>
+  <text x="858" y="304" class="t-h">수정 후보</text>
+  <text x="858" y="326" class="t-s">틀린 곳마다 바꿀 말</text>
+
+  <rect x="838" y="352" width="294" height="64" rx="10" class="card-w"/>
+  <text x="858" y="380" class="t-h">이유와 근거 규정</text>
+  <text x="858" y="402" class="t-s">예: 한글 맞춤법 제35항</text>
+
+  <rect x="838" y="428" width="294" height="64" rx="10" class="card-w"/>
+  <text x="858" y="456" class="t-h">기본형 · 품사</text>
+  <text x="858" y="478" class="t-s">사전 종류 추천에 쓰임</text>
+
+  <rect x="838" y="504" width="294" height="80" rx="10" class="card-w"/>
+  <text x="858" y="532" class="t-h">사용자 사전</text>
+  <text x="858" y="556" class="t-s">고유명사·전문 용어를 등록하면</text>
+  <text x="858" y="574" class="t-s">검사에 반영</text>
+</svg></body></html>

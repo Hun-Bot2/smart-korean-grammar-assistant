@@ -2,13 +2,16 @@ import * as vscode from 'vscode';
 import { setUserAgentVersion } from './bareunClient';
 import { BkgaCodeActionProvider } from './codeActions';
 import { configTarget, getConfig } from './config';
-import { ANALYSIS_DEBOUNCE_MS, BAREUN_SIGNUP_URL } from './constants';
+import { BAREUN_SIGNUP_URL } from './constants';
 import { Credentials } from './credentials';
 import { CustomDictionaryService } from './customDictionary';
 import { DICT_CATEGORY_LABELS, DICT_KEYS, DictKey, isDictKey, validateDictWord } from './customDictionaryMeta';
 import { CustomDictionaryPanel } from './customDictionaryPanel';
-import { applyDecorations, clearDecorations, disposeDecorations } from './decorations';
+import { CursorActions } from './cursorActions';
+import { applyDecorations, applyInlineHints, clearDecorations, disposeDecorations } from './decorations';
 import { DiagnosticsManager } from './diagnostics';
+import { ResultStore } from './resultStore';
+import { checkProgress, clearFixMarks, groupCounts, registerFixFeedback, seconds } from './fixFeedback';
 import { BkgaHoverProvider } from './hoverProvider';
 import { initLogger, log } from './logger';
 import { applySuggestion, reviewAndApply } from './review';
@@ -26,10 +29,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   setUserAgentVersion(String(context.extension.packageJSON.version ?? 'dev'));
 
   const credentials = new Credentials(context.secrets);
-  const manager = new DiagnosticsManager(credentials);
+  const results = new ResultStore(context.globalStorageUri, () => getConfig().rememberResults);
+  const manager = new DiagnosticsManager(credentials, results);
   const dictionary = new CustomDictionaryService(credentials);
   const status = new StatusBarManager();
-  sub(credentials, manager, dictionary, status, { dispose: disposeDecorations });
+  const cursor = new CursorActions(manager);
+  sub(results, credentials, manager, dictionary, status, { dispose: disposeDecorations }, registerFixFeedback());
 
   // ---- rendering --------------------------------------------------------
 
@@ -39,9 +44,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         continue;
       }
       const state = manager.getState(editor.document.uri);
-      if (state && (state.status === 'ok' || state.status === 'analyzing' || state.status === 'error')) {
-        const shown = new Set(manager.getDiagnostics(editor.document.uri).map((d) => manager.getIssue(d)));
-        applyDecorations(editor, state.issues.filter((i) => shown.has(i)));
+      if (state && ['ok', 'analyzing', 'error', 'noKey'].includes(state.status)) {
+        const visible = cursor.issues(editor.document);
+        const cfg = getConfig(editor.document.uri);
+        applyDecorations(editor, visible, cfg.highlightCategories);
+        applyInlineHints(editor, visible, cfg.inlineSuggestions);
       } else {
         clearDecorations(editor);
       }
@@ -55,59 +62,28 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   sub(manager.onDidChangeState(render));
 
-  // ---- scheduling -------------------------------------------------------
-
-  const timers = new Map<string, NodeJS.Timeout>();
-  const schedule = (doc: vscode.TextDocument, delay = ANALYSIS_DEBOUNCE_MS) => {
-    const key = doc.uri.toString();
-    clearTimeout(timers.get(key));
-    timers.set(
-      key,
-      setTimeout(() => {
-        timers.delete(key);
-        if (!doc.isClosed) {
-          void manager.analyze(doc);
-        }
-      }, delay)
-    );
-  };
-  sub({ dispose: () => timers.forEach((t) => clearTimeout(t)) });
-
-  const analyzeIfNeeded = (doc: vscode.TextDocument) => {
-    if (doc.languageId !== 'markdown') {
-      return;
-    }
-    const state = manager.getState(doc.uri);
-    if (!state || state.version !== doc.version || state.status === 'noKey') {
-      schedule(doc, 0);
-    }
-  };
-
-  const reanalyzeVisible = () => {
-    for (const editor of vscode.window.visibleTextEditors) {
-      if (editor.document.languageId === 'markdown') {
-        schedule(editor.document, 0);
-      }
-    }
-  };
+  // ---- events -----------------------------------------------------------
+  // Nothing is sent while typing or on open: text goes to Bareun only when the
+  // user runs 검사 or 전체 고치기. Edits just move the existing results along.
 
   sub(
-    vscode.window.onDidChangeActiveTextEditor((editor) => {
-      if (editor) {
-        analyzeIfNeeded(editor.document);
-      }
-      render();
-    }),
+    vscode.window.onDidChangeActiveTextEditor(() => render()),
     vscode.window.onDidChangeVisibleTextEditors(() => render()),
+    vscode.window.onDidChangeTextEditorSelection((e) => {
+      if (e.textEditor.document.languageId === 'markdown') {
+        applyInlineHints(
+          e.textEditor,
+          cursor.issues(e.textEditor.document),
+          getConfig(e.textEditor.document.uri).inlineSuggestions
+        );
+      }
+    }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (e.contentChanges.length > 0 && e.document.languageId === 'markdown') {
-        schedule(e.document);
+        manager.followEdit(e);
       }
     }),
-    vscode.workspace.onDidCloseTextDocument((doc) => {
-      clearTimeout(timers.get(doc.uri.toString()));
-      manager.clear(doc.uri);
-    }),
+    vscode.workspace.onDidCloseTextDocument((doc) => manager.clear(doc.uri)),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (!e.affectsConfiguration('bkga')) {
         return;
@@ -115,23 +91,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (e.affectsConfiguration('bkga.customDictionary')) {
         CustomDictionaryPanel.refresh();
       }
-      if (e.affectsConfiguration('bkga.bareun.endpoint') || e.affectsConfiguration('bkga.customDictionary.enabled') || e.affectsConfiguration('bkga.customDictionary.domainName')) {
-        manager.invalidateCache();
+      if (e.affectsConfiguration('bkga.bareun.apiKey')) {
+        // Someone typed a key into settings (old habit, or a v1 window): move it now.
+        void credentials.migrateFromSettings();
       }
+      // Endpoint and dictionary name are part of every result's key: no need to drop results.
       // Filters only: re-render from cache, no network.
       for (const editor of vscode.window.visibleTextEditors) {
         manager.refilter(editor.document);
       }
-      reanalyzeVisible();
-    }),
-    credentials.onDidChange(() => {
-      manager.invalidateCache();
-      reanalyzeVisible();
+      render();
     }),
     dictionary.onDidSync(() => {
+      // Same dictionary name, new words: Bareun's answers may differ now.
       manager.invalidateCache();
       CustomDictionaryPanel.refresh();
-      reanalyzeVisible();
     })
   );
 
@@ -151,7 +125,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   command('bkga.setApiKey', async () => {
     const key = await vscode.window.showInputBox({
-      title: '바른 API 키 설정',
+      title: '바른AI API 키 설정',
       prompt: `bareun.ai에서 발급받은 API 키를 붙여넣으세요. 키는 OS 보안 저장소에만 저장됩니다.`,
       password: true,
       ignoreFocusOut: true,
@@ -173,7 +147,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   command('bkga.clearApiKey', async () => {
     const yes = '삭제';
-    const choice = await vscode.window.showWarningMessage('BKGA: 저장된 바른 API 키를 삭제할까요?', { modal: true }, yes);
+    const choice = await vscode.window.showWarningMessage('BKGA: 저장된 바른AI API 키를 삭제할까요?', { modal: true }, yes);
     if (choice === yes) {
       await credentials.clearApiKey();
       vscode.window.setStatusBarMessage('BKGA: API 키를 삭제했습니다', 3000);
@@ -198,20 +172,44 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   command('bkga.showLog', () => log.show());
 
+  command('bkga.clearResults', async () => {
+    await results.clear();
+    vscode.window.setStatusBarMessage('$(trash) BKGA: 저장된 검사 결과를 지웠습니다', 3000);
+  });
+
   command('bkga.toggleEnabled', async () => {
     const current = getConfig().enabled;
     await vscode.workspace.getConfiguration('bkga').update('enabled', !current, configTarget('bkga', 'enabled'));
     vscode.window.setStatusBarMessage(`BKGA: ${current ? '꺼짐' : '켜짐'}`, 3000);
   });
 
-  command('bkga.analyzeDocument', () => {
+  // Check only: underline what would change, without editing.
+  command('bkga.analyzeDocument', async () => {
     const doc = vscode.window.activeTextEditor?.document;
     if (!doc || !manager.shouldAnalyze(doc)) {
       vscode.window.showWarningMessage('BKGA: 이 문서는 검사 대상이 아닙니다 (Markdown, bkga.includePaths 확인).');
       return;
     }
-    manager.invalidateCache();
-    schedule(doc, 0);
+    clearFixMarks(doc);
+    const startedAt = Date.now();
+    const state = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Window, title: 'BKGA 검사 중' },
+      (p) => manager.analyze(doc, checkProgress(p))
+    );
+    if (state?.status === 'noKey' && state.issues.length === 0) {
+      vscode.commands.executeCommand('bkga.setApiKey');
+      return;
+    }
+    if (state && (state.status === 'ok' || state.status === 'noKey')) {
+      const shown = cursor.issues(doc);
+      const took = seconds(Date.now() - startedAt);
+      vscode.window.setStatusBarMessage(
+        shown.length === 0
+          ? `$(check) BKGA: 고칠 곳이 없습니다 · ${took}`
+          : `$(search) BKGA: ${shown.length}곳 발견 · ${groupCounts(shown)} · ${took} — Cmd/Ctrl+K A로 전체 고치기`,
+        8000
+      );
+    }
   });
 
   command('bkga.fixSelection', () => {
@@ -223,12 +221,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return reviewAndApply(manager, editor, editor.selection);
   });
 
+  // Review list: the selection if there is one, otherwise the whole document.
   command('bkga.fixDocument', () => {
     const editor = vscode.window.activeTextEditor;
-    return editor ? reviewAndApply(manager, editor) : undefined;
+    if (!editor) {
+      return;
+    }
+    return reviewAndApply(manager, editor, editor.selection.isEmpty ? undefined : editor.selection);
+  });
+
+  // One keystroke, no list: everything in the document.
+  command('bkga.fixAll', () => {
+    const editor = vscode.window.activeTextEditor;
+    return editor ? reviewAndApply(manager, editor, undefined, false) : undefined;
   });
 
   command('bkga.applySuggestion', applySuggestion);
+
+  const withEditor = (fn: (editor: vscode.TextEditor) => unknown) => () => {
+    const editor = vscode.window.activeTextEditor;
+    return editor && editor.document.languageId === 'markdown' ? fn(editor) : undefined;
+  };
+  command('bkga.ignoreAtCursor', withEditor((e) => cursor.ignore(e)));
+  command('bkga.addWordAtCursor', withEditor((e) => cursor.addToDictionary(e)));
 
   command('bkga.ignoreWord', async (raw: unknown) => {
     const payload = (Array.isArray(raw) ? raw[0] : raw) as { word?: unknown } | undefined;
@@ -249,7 +264,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const picked = await vscode.window.showQuickPick(
       order.map((key) => ({
         label: DICT_CATEGORY_LABELS[key].title,
-        description: key === suggested ? '바른 추천' : DICT_CATEGORY_LABELS[key].subtitle,
+        description: key === suggested ? '바른AI 추천' : DICT_CATEGORY_LABELS[key].subtitle,
         detail: DICT_CATEGORY_LABELS[key].helper,
         key,
       })),
@@ -334,7 +349,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     void openWalkthrough();
   }
 
-  reanalyzeVisible();
   render();
 }
 

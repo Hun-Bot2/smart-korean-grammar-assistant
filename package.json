@@ -1,16 +1,16 @@
 {
   "name": "bareun-korean-grammar-assistant",
-  "displayName": "바른 한국어 맞춤법 검사기 (BKGA)",
+  "displayName": "바른AI 한국어 맞춤법 검사기 (BKGA)",
   "publisher": "Hun-Bot",
   "version": "1.1.0",
   "engines": {
     "vscode": "^1.85.0"
   },
-  "description": "Markdown 문서의 맞춤법·띄어쓰기·표준어를 바른(Bareun) AI로 검사하고, 이유와 함께 한 번에 고칩니다. Korean spell & grammar checker for Markdown.",
+  "description": "Markdown 한국어 글의 맞춤법·띄어쓰기·표준어를 바른AI(Bareun AI)로 검사해 단축키 한 번에 전체를 고칩니다. 입력 중에는 전송하지 않고, 한/영 전환 실수(gktpdy → 하세요)도 고칩니다. Korean spell & grammar fixer for Markdown.",
   "main": "./out/extension.js",
-  "icon": "BKGA-Small.png",
+  "icon": "media/icon.png",
   "galleryBanner": {
-    "color": "#1B2B4B",
+    "color": "#0C4478",
     "theme": "dark"
   },
   "scripts": {
@@ -57,7 +57,7 @@
   },
   "contributes": {
     "configuration": {
-      "title": "바른 한국어 문법 검사기 (BKGA)",
+      "title": "바른AI 한국어 문법 검사기 (BKGA)",
       "properties": {
         "bkga.enabled": {
           "type": "boolean",
@@ -70,7 +70,7 @@
           "default": "",
           "scope": "application",
           "order": 10,
-          "markdownDescription": "바른 교정 API 엔드포인트. 비워 두면 `https://api.bareun.ai/bareun.RevisionService/CorrectError`를 씁니다. API 키 보호를 위해 **https만 허용**되며(로컬 서버는 `http://localhost` 허용), 사용자 설정에서만 바꿀 수 있습니다."
+          "markdownDescription": "바른AI 교정 API 엔드포인트. 비워 두면 `https://api.bareun.ai/bareun.RevisionService/CorrectError`를 씁니다. API 키 보호를 위해 **https만 허용**되며(로컬 서버는 `http://localhost` 허용), 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.bareun.apiKey": {
           "type": "string",
@@ -99,6 +99,18 @@
             "모두 힌트 (밑줄 대신 점 표시, 문제 패널에 안 나옴)"
           ],
           "description": "문제의 심각도 표시 방식."
+        },
+        "bkga.highlightCategories": {
+          "type": "boolean",
+          "default": true,
+          "order": 21,
+          "description": "문제가 있는 부분에 분류별 옅은 배경색을 칠합니다 (맞춤법 주황, 띄어쓰기 하늘, 어휘 분홍, 기타 회색)."
+        },
+        "bkga.inlineSuggestions": {
+          "type": "boolean",
+          "default": true,
+          "order": 22,
+          "description": "검사 후 커서가 있는 줄의 문제 옆에 수정안을 흐린 글씨로 보여 줍니다 (예: 되요 → 돼요)."
         },
         "bkga.includePaths": {
           "type": "array",
@@ -131,7 +143,13 @@
           "default": 200000,
           "minimum": 1000,
           "order": 50,
-          "description": "이보다 긴 문서(문자 수)는 자동 검사하지 않습니다."
+          "description": "이보다 긴 문서는 검사하지 않습니다 (문자 수)."
+        },
+        "bkga.rememberResults": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "검사 결과를 이 컴퓨터의 VS Code 확장 저장소에 보관해, VS Code를 다시 켜도 바뀌지 않은 문단은 다시 보내지 않습니다. 끄면 결과는 VS Code를 끌 때까지만 메모리에 남습니다. 지우려면 \"BKGA: 저장된 검사 결과 지우기\"."
         },
         "bkga.customDictionary.enabled": {
           "type": "boolean",
@@ -144,7 +162,7 @@
           "default": "",
           "order": 60,
           "scope": "application",
-          "markdownDescription": "바른 사용자 사전 API 엔드포인트. 비워 두면 기본 엔드포인트를 씁니다. https만 허용되며 사용자 설정에서만 바꿀 수 있습니다."
+          "markdownDescription": "바른AI 사용자 사전 API 엔드포인트. 비워 두면 기본 엔드포인트를 씁니다. https만 허용되며 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.customDictionary.domainName": {
           "type": "string",
@@ -237,6 +255,70 @@
           "light": "#666666",
           "highContrast": "#CCCCCC"
         }
+      },
+      {
+        "id": "bkga.spellingBackground",
+        "description": "본문 배경: 맞춤법·오탈자",
+        "defaults": {
+          "dark": "#E69F0047",
+          "light": "#E69F0033",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.spacingBackground",
+        "description": "본문 배경: 띄어쓰기",
+        "defaults": {
+          "dark": "#56B4E940",
+          "light": "#0072B226",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.vocabularyBackground",
+        "description": "본문 배경: 표준어·외래어·혼동 단어",
+        "defaults": {
+          "dark": "#CC79A747",
+          "light": "#CC79A733",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.otherBackground",
+        "description": "본문 배경: 문장·확인 필요·기타",
+        "defaults": {
+          "dark": "#9999993A",
+          "light": "#66666620",
+          "highContrast": "#00000000"
+        }
+      },
+      {
+        "id": "bkga.removedBackground",
+        "description": "호버: 고칠 글자 배경",
+        "defaults": {
+          "dark": "#F8514973",
+          "light": "#FFCECB",
+          "highContrast": "#F85149"
+        }
+      },
+      {
+        "id": "bkga.insertedBackground",
+        "description": "호버: 바뀔 글자 배경",
+        "defaults": {
+          "dark": "#3FB95073",
+          "light": "#ACEEBB",
+          "highContrast": "#2EA043"
+        }
+      },
+      {
+        "id": "bkga.inlineSuggestion",
+        "description": "검사 후 커서 줄에 보이는 수정안 글자색",
+        "defaults": {
+          "dark": "#7EE787D9",
+          "light": "#1A7F37",
+          "highContrast": "#7EE787",
+          "highContrastLight": "#1A7F37"
+        }
       }
     ],
     "commands": [
@@ -263,18 +345,33 @@
       },
       {
         "command": "bkga.analyzeDocument",
-        "title": "현재 문서 다시 검사",
+        "title": "검사만 하기 (고치지 않고 밑줄로 표시)",
         "category": "BKGA",
         "icon": "$(refresh)"
       },
       {
+        "command": "bkga.fixAll",
+        "title": "전체 고치기",
+        "category": "BKGA"
+      },
+      {
         "command": "bkga.fixDocument",
-        "title": "문서의 모든 제안 검토 후 적용",
+        "title": "목록으로 검토 후 고치기",
         "category": "BKGA"
       },
       {
         "command": "bkga.fixSelection",
-        "title": "선택 영역 제안 검토 후 적용",
+        "title": "선택 영역 목록으로 검토 후 고치기",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.ignoreAtCursor",
+        "title": "커서 위치 단어 무시",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.addWordAtCursor",
+        "title": "커서 위치 단어(또는 선택)를 사용자 사전에 추가",
         "category": "BKGA"
       },
       {
@@ -336,38 +433,25 @@
         "command": "bkga.applySuggestion",
         "title": "제안 적용",
         "category": "BKGA"
+      },
+      {
+        "command": "bkga.clearResults",
+        "title": "저장된 검사 결과 지우기",
+        "category": "BKGA"
       }
     ],
     "keybindings": [
       {
-        "command": "bkga.toggleEnabled",
-        "key": "ctrl+k g e",
-        "mac": "cmd+k g e",
-        "when": "editorTextFocus"
+        "command": "bkga.fixAll",
+        "key": "ctrl+k a",
+        "mac": "cmd+k a",
+        "when": "editorTextFocus && editorLangId == markdown"
       },
       {
         "command": "bkga.analyzeDocument",
-        "key": "ctrl+k g a",
-        "mac": "cmd+k g a",
+        "key": "ctrl+k g",
+        "mac": "cmd+k g",
         "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.fixSelection",
-        "key": "ctrl+k g f",
-        "mac": "cmd+k g f",
-        "when": "editorTextFocus && editorLangId == markdown && editorHasSelection"
-      },
-      {
-        "command": "bkga.fixDocument",
-        "key": "ctrl+k g shift+f",
-        "mac": "cmd+k g shift+f",
-        "when": "editorTextFocus && editorLangId == markdown"
-      },
-      {
-        "command": "bkga.showCustomDictionary",
-        "key": "ctrl+k g d",
-        "mac": "cmd+k g d",
-        "when": "editorTextFocus"
       }
     ],
     "menus": {
@@ -389,31 +473,43 @@
           "when": "false"
         },
         {
-          "command": "bkga.fixSelection",
-          "when": "editorLangId == markdown && editorHasSelection"
-        },
-        {
-          "command": "bkga.addSelectionToCustomDictionary",
-          "when": "editorHasSelection"
-        },
-        {
           "command": "bkga.fixDocument",
           "when": "editorLangId == markdown"
         },
         {
           "command": "bkga.analyzeDocument",
           "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.addSelectionToCustomDictionary",
+          "when": "false"
+        },
+        {
+          "command": "bkga.ignoreAtCursor",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.addWordAtCursor",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.fixAll",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.fixSelection",
+          "when": "false"
         }
       ],
       "editor/context": [
         {
-          "command": "bkga.fixSelection",
-          "when": "editorLangId == markdown && editorHasSelection",
-          "group": "1_modification@90"
+          "command": "bkga.fixAll",
+          "when": "editorLangId == markdown",
+          "group": "1_modification@89"
         },
         {
-          "command": "bkga.addSelectionToCustomDictionary",
-          "when": "editorLangId == markdown && editorHasSelection",
+          "command": "bkga.addWordAtCursor",
+          "when": "editorLangId == markdown",
           "group": "1_modification@91"
         }
       ]
@@ -421,12 +517,12 @@
     "walkthroughs": [
       {
         "id": "bkga.gettingStarted",
-        "title": "바른 한국어 문법 검사기 시작하기",
+        "title": "바른AI 한국어 문법 검사기 시작하기",
         "description": "API 키를 넣고, Markdown 문서를 열고, 제안을 고치는 데까지 1분이면 됩니다.",
         "steps": [
           {
             "id": "getKey",
-            "title": "1. 바른 API 키 발급",
+            "title": "1. 바른AI API 키 발급",
             "description": "bareun.ai에 가입하고 API 키를 발급받으세요.\n[bareun.ai 열기](command:bkga.getApiKey)",
             "media": {
               "markdown": "media/walkthrough/key.md"
@@ -448,20 +544,20 @@
           },
           {
             "id": "fix",
-            "title": "3. Markdown 문서에서 고치기",
-            "description": "밑줄에 마우스를 올리면 이유와 수정 버튼이 나옵니다. `Cmd/Ctrl + .`로 빠른 수정, `Cmd/Ctrl+K G Shift+F`로 문서 전체를 검토하며 고칠 수 있습니다.",
+            "title": "3. 전체 고치기",
+            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `A`를 누르면 그때 문서를 바른AI로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },
             "completionEvents": [
-              "onCommand:bkga.fixDocument",
-              "onCommand:bkga.applySuggestion"
+              "onCommand:bkga.fixAll",
+              "onCommand:bkga.fixDocument"
             ]
           },
           {
             "id": "dict",
             "title": "4. 사용자 사전 (선택)",
-            "description": "고유명사나 전문 용어가 계속 지적되면 빠른 수정에서 \"사용자 사전에 추가\"를 고르세요.\n[사용자 사전 보기](command:bkga.showCustomDictionary)",
+            "description": "고유명사나 전문 용어가 계속 고쳐지면 단어에 커서를 두고 우클릭 → \"사용자 사전에 추가\"를 고르세요. 다음 검사부터 그대로 둡니다.\n[사용자 사전 보기](command:bkga.showCustomDictionary)",
             "media": {
               "markdown": "media/walkthrough/dictionary.md"
             },
@@ -492,9 +588,14 @@
     "proofreading",
     "markdown",
     "bareun",
-    "바른",
+    "bareun ai",
+    "바른AI",
     "hangul",
-    "writing"
+    "writing",
+    "오타",
+    "한영전환",
+    "typo",
+    "korean-keyboard"
   ],
   "repository": {
     "type": "git",

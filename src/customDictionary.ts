@@ -91,7 +91,7 @@ export class CustomDictionaryService implements vscode.Disposable {
     }
     const domainName = await vscode.window.showInputBox({
       title: 'BKGA 사용자 사전 만들기',
-      prompt: '바른 서버에서 이 사전을 구분할 이름 (영문, 숫자, -, _). 같은 이름의 사전은 동기화 시 통째로 교체됩니다.',
+      prompt: '바른AI 서버에서 이 사전을 구분할 이름 (영문, 숫자, -, _). 같은 이름의 사전은 동기화 시 통째로 교체됩니다.',
       value: cfg.domainName || 'my-dictionary',
       ignoreFocusOut: true,
       validateInput: (v) =>

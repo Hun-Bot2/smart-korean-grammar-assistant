@@ -1,0 +1,79 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="_style.css"></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img"
+  aria-label="명령을 실행할 때 바뀐 문단만 바른AI API로 전송되고, 기억한 문단과 코드는 전송되지 않는다">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="52" class="t-title">언제, 무엇을 바른AI로 보내나요?</text>
+  <text x="40" y="78" class="t-s">파란 길만 네트워크를 지나갑니다. 나머지는 내 컴퓨터 안에서 끝납니다.</text>
+
+  <!-- left: typing -->
+  <rect x="40" y="110" width="230" height="150" rx="12" class="card"/>
+  <text x="60" y="140" class="t-h">입력하는 동안</text>
+  <text x="60" y="172" class="t-b">파일 열기 · 탭 전환</text>
+  <text x="60" y="198" class="t-b">타이핑 · 저장</text>
+  <text x="60" y="224" class="t-b">설정·키 변경</text>
+  <rect x="40" y="280" width="230" height="44" rx="22" fill="#ffffff" stroke="#8c959f" stroke-dasharray="5 4"/>
+  <text x="155" y="308" class="t-b" text-anchor="middle" style="fill:#57606a">✕ 전송 없음</text>
+  <line x1="155" y1="260" x2="155" y2="278" stroke="#8c959f" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#ak)"/>
+
+  <!-- trigger -->
+  <rect x="40" y="370" width="230" height="120" rx="12" class="frame"/>
+  <text x="60" y="400" class="t-h">명령을 실행할 때만</text>
+  <rect x="60" y="414" width="86" height="30" rx="6" fill="#1f2328"/>
+  <text x="103" y="434" class="t-code" text-anchor="middle" style="fill:#ffffff">⌘K A</text>
+  <text x="156" y="434" class="t-b">전체 고치기</text>
+  <rect x="60" y="450" width="86" height="30" rx="6" class="card"/>
+  <text x="103" y="470" class="t-code" text-anchor="middle">⌘K G</text>
+  <text x="156" y="470" class="t-b">검사만</text>
+  <path d="M270,430 L310,430 M310,140 L310,472 M310,140 L322,140 M310,472 L322,472" stroke="#1f2328" stroke-width="2" fill="none"/>
+
+  <!-- document -->
+  <text x="330" y="125" class="t-h">문서를 문단으로 나눠서 하나씩 확인</text>
+  <rect x="330" y="140" width="400" height="74" rx="10" class="card"/>
+  <text x="352" y="170" class="t-b">이미 검사했고 안 바뀐 문단</text>
+  <text x="352" y="196" class="t-s">해시가 저장된 결과와 같음</text>
+  <text x="700" y="182" class="t-b" text-anchor="end" style="fill:#57606a">✓ 기억함 · 안 보냄</text>
+
+  <rect x="330" y="226" width="400" height="74" rx="10" class="card"/>
+  <text x="352" y="256" class="t-b">BKGA가 방금 고친 문단</text>
+  <text x="352" y="282" class="t-s">고친 결과를 '검사 완료'로 저장</text>
+  <text x="700" y="268" class="t-b" text-anchor="end" style="fill:#57606a">✓ 기억함 · 안 보냄</text>
+
+  <rect x="330" y="312" width="400" height="74" rx="10" fill="#ffffff" stroke="#8c959f" stroke-dasharray="6 4"/>
+  <text x="352" y="342" class="t-code">```코드```  `인라인`  링크 주소</text>
+  <text x="352" y="368" class="t-s">front matter · 수식 · HTML 주석</text>
+  <text x="700" y="354" class="t-b" text-anchor="end" style="fill:#57606a">✕ 제외</text>
+
+  <rect x="330" y="398" width="400" height="74" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="2.5"/>
+  <text x="352" y="428" class="t-b" style="font-weight:700">새로 쓰거나 고친 문단</text>
+  <text x="352" y="454" class="t-s">이 문단만, 작게 나눠 동시에</text>
+  <rect x="598" y="418" width="118" height="34" rx="17" fill="#0969da"/>
+  <text x="657" y="440" class="t-b" text-anchor="middle" style="fill:#ffffff;font-weight:700">전송 →</text>
+
+  <!-- store -->
+  <rect x="330" y="500" width="400" height="66" rx="10" class="frame"/>
+  <text x="352" y="528" class="t-h">검사 결과 저장소 (내 컴퓨터)</text>
+  <text x="352" y="552" class="t-s">열쇠 = 문단의 SHA-256 해시 · VS Code를 다시 켜도 유지</text>
+
+  <!-- Bareun -->
+  <rect x="880" y="330" width="280" height="170" rx="14" class="frame-g"/>
+  <text x="1020" y="372" class="t-title" text-anchor="middle">바른AI API</text>
+  <text x="1020" y="398" class="t-s" text-anchor="middle">api.bareun.ai</text>
+  <text x="1020" y="440" class="t-b" text-anchor="middle">맞춤법 · 띄어쓰기 · 표준어</text>
+  <text x="1020" y="466" class="t-b" text-anchor="middle">수정 후보 · 이유 · 근거 규정</text>
+  <path d="M730,435 L870,435" class="net" marker-end="url(#ab)"/>
+  <text x="800" y="424" class="t-s t-accent" text-anchor="middle" style="font-weight:700">바뀐 문단만</text>
+  <path d="M940,500 C900,545 800,545 740,536" stroke="#57606a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ak)" fill="none"/>
+  <text x="830" y="565" class="t-s" text-anchor="middle">결과를 저장</text>
+
+  <!-- example -->
+  <rect x="880" y="140" width="280" height="150" rx="12" class="card"/>
+  <text x="900" y="170" class="t-h">예: 검사 → 전체 고치기</text>
+  <text x="900" y="194" class="t-h">→ 새 문단 작성 → 다시 검사</text>
+  <text x="900" y="232" class="t-b">마지막 검사에서 보내는 것:</text>
+  <rect x="900" y="246" width="172" height="30" rx="15" fill="#0969da"/>
+  <text x="986" y="266" class="t-b" text-anchor="middle" style="fill:#fff;font-weight:700">새로 쓴 문단 1개</text>
+</svg></body></html>

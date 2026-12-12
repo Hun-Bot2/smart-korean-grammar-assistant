@@ -2,37 +2,45 @@ import * as vscode from 'vscode';
 import { categoryInfo } from './core/categories';
 import { nonOverlapping } from './core/textEdits';
 import { DIAGNOSTIC_SOURCE, DiagnosticsManager, DocIssue } from './diagnostics';
+import { applyFixes, checkProgress, clearFixMarks, seconds } from './fixFeedback';
 
 interface ReviewItem extends vscode.QuickPickItem {
   issue: DocIssue;
 }
 
 /**
- * Bulk fixes are never applied blind: every change is listed, pre-selected, and
- * the user confirms. The edit is one undo step.
+ * Fix every visible issue (in `within`, or the whole document) in one edit.
+ * - review: list every change, pre-selected, and apply what the user keeps.
+ * - otherwise apply at once; it is one undo step and the notice offers 되돌리기.
  */
 export async function reviewAndApply(
   manager: DiagnosticsManager,
   editor: vscode.TextEditor,
-  within?: vscode.Range
+  within?: vscode.Range,
+  review = true
 ): Promise<void> {
+  const startedAt = Date.now();
   const doc = editor.document;
+  clearFixMarks(doc);
   if (!manager.shouldAnalyze(doc)) {
     vscode.window.showWarningMessage('BKGA: 이 문서는 검사 대상이 아닙니다 (Markdown, bkga.includePaths 확인).');
     return;
   }
 
-  let state = manager.getState(doc.uri);
-  if (!state || state.status !== 'ok' || state.version !== doc.version) {
-    state = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Window, title: 'BKGA: 검사 중' },
-      () => manager.analyze(doc)
-    );
+  let state;
+  // Always check the current text: this command is the moment it is sent.
+  // Paragraphs already checked and unchanged come from the cache, not the network.
+  state = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Window, title: 'BKGA 검사 중' },
+    (p) => manager.analyze(doc, checkProgress(p))
+  );
+  const checkMs = Date.now() - startedAt;
+  if (!state || (state.status !== 'ok' && state.status !== 'noKey')) {
+    return;
   }
-  if (!state || state.status !== 'ok') {
-    if (state?.status === 'noKey') {
-      vscode.commands.executeCommand('bkga.setApiKey');
-    }
+  if (state.status === 'noKey' && state.issues.length === 0) {
+    // Only local checks ran; Bareun needs a key for the rest.
+    vscode.commands.executeCommand('bkga.setApiKey');
     return;
   }
   const version = state.version;
@@ -48,9 +56,16 @@ export async function reviewAndApply(
 
   if (issues.length === 0) {
     vscode.window.setStatusBarMessage(
-      within ? '$(check) BKGA: 선택 영역에 수정할 문제가 없습니다' : '$(check) BKGA: 수정할 문제가 없습니다',
-      3000
+      `$(check) BKGA: 고칠 곳이 없습니다 · ${seconds(checkMs)}`,
+      4000
     );
+    return;
+  }
+
+  if (!review) {
+    if (doc.version === version && (await applyFixes(doc, issues, checkMs))) {
+      manager.rememberCurrent(doc);
+    }
     return;
   }
 
@@ -78,12 +93,8 @@ export async function reviewAndApply(
     return;
   }
 
-  const edit = new vscode.WorkspaceEdit();
-  for (const { issue } of picked) {
-    edit.replace(doc.uri, issue.range, issue.suggestions[0]);
-  }
-  if (await vscode.workspace.applyEdit(edit)) {
-    vscode.window.setStatusBarMessage(`$(check) BKGA: ${picked.length}개 수정 (실행 취소: Cmd/Ctrl+Z)`, 4000);
+  if (await applyFixes(doc, picked.map((p) => p.issue), checkMs)) {
+    manager.rememberCurrent(doc);
   }
 }
 

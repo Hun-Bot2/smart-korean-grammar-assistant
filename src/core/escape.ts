@@ -17,6 +17,17 @@ export function inlineCode(text: string): string {
   return `${fence} ${flat} ${fence}`;
 }
 
+/**
+ * Text for a MarkdownString with supportHtml: every character that could mean
+ * something to Markdown or HTML becomes a numeric entity, so document text can
+ * sit inside a <span> without opening a link, tag or emphasis.
+ */
+export function htmlText(text: string): string {
+  return text
+    .replace(/\r?\n/g, ' ')
+    .replace(/[^\p{L}\p{N} ]/gu, (c) => `&#x${c.codePointAt(0)!.toString(16)};`);
+}
+
 export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')

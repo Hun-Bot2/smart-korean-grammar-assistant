@@ -205,3 +205,60 @@ export function intersectsAny(start: number, end: number, spans: readonly Span[]
   }
   return false;
 }
+
+/**
+ * Split prose blocks into the pieces sent to Bareun. A short block stays whole;
+ * a long one is cut between sentences (after . ? ! … and the like, or at a line
+ * break) into runs of at most `maxChars`, never inside an excluded span.
+ *
+ * Bareun's time grows with the number of mistakes in a request, so one dense
+ * paragraph sent whole is the slowest part of a check; sentences sent side by
+ * side finish together. Results are stored per piece, so editing one sentence
+ * of a long paragraph re-sends only that piece.
+ */
+export function splitIntoUnits(text: string, seg: Segmentation, maxChars: number): Span[] {
+  const units: Span[] = [];
+  for (const block of seg.blocks) {
+    if (block.end - block.start <= maxChars) {
+      units.push(block);
+      continue;
+    }
+    // Sentence ends: punctuation (plus closing quotes/brackets) then whitespace, or a newline.
+    const cuts: Span[] = [];
+    const re = /[.?!。…~]+["'”’)\]]*(?=\s)|(?=\n)/g;
+    const body = text.slice(block.start, block.end);
+    let from = 0;
+    for (let m = re.exec(body); m; m = re.exec(body)) {
+      const end = m.index + m[0].length;
+      if (m[0].length === 0) {
+        re.lastIndex++;
+      }
+      if (end <= from || intersectsAny(block.start + end - 1, block.start + end + 1, seg.excluded)) {
+        continue;
+      }
+      cuts.push({ start: from, end });
+      from = end;
+      while (from < body.length && /\s/.test(body[from])) {
+        from++;
+      }
+    }
+    if (from < body.length) {
+      cuts.push({ start: from, end: body.length });
+    }
+    // Pack neighbouring sentences up to maxChars (a longer sentence goes alone).
+    let current: Span | undefined;
+    for (const c of cuts) {
+      const trimmedEnd = c.start + body.slice(c.start, c.end).trimEnd().length;
+      if (trimmedEnd <= c.start) {
+        continue;
+      }
+      if (current && block.start + trimmedEnd - current.start <= maxChars) {
+        current.end = block.start + trimmedEnd;
+      } else {
+        current = { start: block.start + c.start, end: block.start + trimmedEnd };
+        units.push(current);
+      }
+    }
+  }
+  return units;
+}
