@@ -41,6 +41,17 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
           });
         }
       }
+      const noun = content.indexOf('글다듬이로');
+      if (noun !== -1) {
+        const begin = [...content.slice(0, noun)].length;
+        blocks.push({
+          origin: { content: '글다듬이로', beginOffset: begin, length: 5 },
+          revised: '글다듬기로',
+          revisions: [{ revised: '글다듬기로', category: 'TYPO', helpId: 'h2' }],
+          lemma: '글다듬이',
+          pos: 'POS_NNG',
+        });
+      }
       res.end(
         JSON.stringify({
           origin: content,
