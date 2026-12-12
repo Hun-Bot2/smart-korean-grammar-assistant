@@ -4,9 +4,9 @@ README의 그림(`docs/images/diagram-*.png`)을 만드는 HTML/SVG 원본입니
 
 ```bash
 cd docs/diagrams
-for f in sending split; do
+for f in flow; do
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
-    --force-device-scale-factor=2 --window-size=1200,$( [ $f = split ] && echo 640 || echo 600 ) \
+    --force-device-scale-factor=2 --window-size=1200,660 \
     --screenshot=../images/diagram-$f.png "file://$PWD/$f.html"
 done
 ```
