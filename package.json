@@ -2,7 +2,7 @@
   "name": "bareun-korean-grammar-assistant",
   "displayName": "바른AI 한국어 맞춤법 검사기 (BKGA)",
   "publisher": "Hun-Bot",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "engines": {
     "vscode": "^1.85.0"
   },
