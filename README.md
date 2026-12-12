@@ -10,10 +10,64 @@
 ![Cmd+K G 한 번으로 문서 전체가 고쳐지는 모습](docs/images/hero.gif)
 
 - **한 번에 싹 고칩니다.** `Cmd+K` → `G` 한 번이면 문서 전체를 검사하고 바로 고칩니다. 결과가 마음에 안 들면 알림의 **되돌리기**나 `Cmd/Ctrl+Z` 한 번으로 원래대로 돌아갑니다.
-- **입력하는 동안에는 아무것도 보내지 않습니다.** 글은 고치기나 검사 명령을 실행한 그때만 바른으로 전송됩니다. 이미 검사했고 바뀌지 않은 문단은 다시 보내지 않습니다.
+- **한 번 보낸 문단은 다시 보내지 않습니다.** 입력하는 동안에는 아무것도 보내지 않고, 명령을 실행할 때 새로 쓰거나 고친 문단만 보냅니다. ([자세히](#토큰-걱정-없이))
 - **코드는 건드리지 않습니다.** 코드 블록, 인라인 코드, 링크 주소, front matter는 검사하지도, 전송하지도 않습니다.
 - **한/영 전환 실수도 고칩니다.** `안녕gktpdy`처럼 영문 자판으로 친 한국어를 `안녕하세요`로 고칩니다. 이 검사는 전송 없이 내 컴퓨터에서 합니다.
 - **키는 안전하게 보관합니다.** API 키는 OS 보안 저장소(키체인)에만 저장됩니다.
+
+---
+
+## 바른 API가 하는 일, BKGA가 더한 일
+
+BKGA는 [바른(Bareun)](https://bareun.ai/) 한국어 처리 엔진의 교정 결과를 VS Code에서 편하게 쓰도록 만든 확장입니다. 무엇이 바른에서 오고 무엇을 BKGA가 더했는지 나눠 적습니다.
+
+### 바른 API가 제공하는 것
+
+| 기능 | 내용 |
+|---|---|
+| 교정 엔진 | 맞춤법(어법·단어), 오탈자, 띄어쓰기, 표준어, 외래어 표기, 혼동 단어, 문장 검사 |
+| 수정 후보 | 틀린 부분마다 바꿀 말 (여러 개일 수 있음) |
+| 이유와 근거 | 왜 틀렸는지 설명과 근거 규정 (예: 한글 맞춤법 제35항) |
+| 단어 정보 | 기본형과 품사. BKGA는 이것으로 사용자 사전 종류를 추천합니다 |
+| 사용자 사전 | 고유명사·전문 용어를 등록해 두면 검사에 반영하는 서버 기능 |
+
+### BKGA가 더한 것
+
+| 기능 | 내용 |
+|---|---|
+| **전체 고치기** | `Cmd+K` → `G` 한 번에 검사와 수정을 끝내고, 되돌리기 한 번으로 원래대로 |
+| **전송 최소화** | 명령을 실행할 때만, 바뀐 문단만 전송 ([아래](#토큰-걱정-없이)) |
+| **Markdown 이해** | 코드 블록, 인라인 코드, 링크 주소, front matter, 수식, HTML을 빼고 글만 검사 |
+| **한/영 전환 검사** | `gktpdy` → `하세요`. 바른이 아니라 BKGA가 내 컴퓨터에서 검사 |
+| **정확한 위치** | 이모지가 섞여도 밑줄과 수정 위치가 어긋나지 않도록 글자 위치를 변환 (바른은 UTF-32, VS Code는 UTF-16) |
+| **결과 시각화** | 분류별 색, 고친 자리 강조, 분류별 개수와 걸린 시간, 고치기 전과 후 비교 |
+| **편의 기능** | 무시 목록, 사전 추가와 동기화 화면, 커서 줄 수정안 표시 |
+| **보안** | API 키를 OS 보안 저장소에 보관, https만 허용, 로그에 글 내용을 남기지 않음 |
+
+---
+
+## 토큰 걱정 없이
+
+> **혹시 내 글이 매번 통째로 다시 전송돼서 API 사용량이 불필요하게 늘어날까 봐 걱정되시나요?**
+> BKGA는 한 번 검사한 문단을 다시 보내지 않도록 이렇게 만들었습니다.
+
+1. **명령을 실행할 때만 보냅니다.** 파일을 열거나 입력하거나 저장할 때는 아무것도 보내지 않습니다. `Cmd+K` → `G`(전체 고치기)나 `Cmd+K` → `A`(검사만)를 누른 그때만 보냅니다.
+2. **문단 단위로 기억합니다.** 글을 빈 줄 기준 문단으로 나누고, 바른의 답을 문단마다 저장합니다. 다음 실행 때는 내용이 바뀐 문단만 보냅니다.
+3. **BKGA가 고친 문단은 다시 보내지 않습니다.** 전체 고치기가 바른의 제안대로 고친 문단은 "이미 검사한 문단"으로 저장합니다. 고친 직후 다시 검사해도 보내는 것이 없습니다.
+4. **VS Code를 다시 켜도 기억합니다.** 검사 결과를 이 컴퓨터의 VS Code 확장 저장소에 보관합니다(`bkga.rememberResults`). 저장할 때 문단 원문 대신 해시값(SHA-256)을 열쇠로 씁니다.
+5. **한 번에 묶어서 보냅니다.** 바뀐 문단이 여러 개면 하나의 요청으로 묶습니다.
+6. **글이 아닌 것은 보내지 않습니다.** 코드, 링크 주소, front matter, 수식, HTML 주석은 처음부터 빼고 보냅니다. 한/영 전환 검사는 전송 없이 내 컴퓨터에서 합니다.
+
+예를 들어 검사 → 전체 고치기 → 새 문단 세 줄 작성 → 다시 검사를 하면, 마지막 검사에서는 **새로 쓴 문단 하나만** 전송됩니다. 이 동작은 자동 테스트로 매번 확인합니다.
+
+| | v1.0 | 지금 |
+|---|---|---|
+| 언제 보내나 | 입력할 때마다 (0.5초 간격) | 명령을 실행할 때만 |
+| 무엇을 보내나 | 문서 전체 | 새로 쓰거나 바꾼 문단만 |
+| 고친 직후 다시 검사 | 문서 전체 | 보내지 않음 |
+| VS Code 재시작 후 | 문서 전체 | 바뀐 문단만 |
+
+문단은 통째로 보냅니다. 바른이 앞뒤 문맥을 봐야 띄어쓰기와 어법을 정확히 판단하기 때문입니다.
 
 ---
 
@@ -90,11 +144,12 @@
 
 ## 개인정보와 보안
 
-- **언제 보내나:** 전체 고치기, 검사만 하기, 목록으로 검토를 **실행했을 때만** 보냅니다. 파일을 열거나 입력하는 동안에는 보내지 않습니다.
+- **언제 보내나:** 전체 고치기, 검사만 하기, 목록으로 검토를 **실행했을 때만** 보냅니다. 파일을 열거나 입력하는 동안에는 보내지 않습니다. ([토큰 걱정 없이](#토큰-걱정-없이))
 - **무엇을 보내나:** Markdown **문단 텍스트**만 바른 API(`api.bareun.ai`)로 보냅니다. 이미 검사했고 바뀌지 않은 문단은 다시 보내지 않습니다.
 - **보내지 않는 것:** 코드 블록, YAML/TOML front matter, `$$` 수식, HTML 주석, `bkga.includePaths` 밖의 파일, git diff 같은 가상 문서. 한/영 전환 검사는 내 컴퓨터에서만 합니다.
 - **API 키:** VS Code SecretStorage(macOS 키체인, Windows 자격 증명 관리자, Linux libsecret)에만 저장되며 `settings.json`이나 Settings Sync에 남지 않습니다. v1.0.x에서 설정에 넣었던 키는 자동으로 옮긴 뒤 지웁니다.
 - **엔드포인트:** 사용자 설정에서만 바꿀 수 있고 https만 허용합니다(로컬 바른 서버는 `http://localhost` 허용). 내려받은 저장소의 설정이 키를 다른 서버로 보내게 만들 수 없습니다.
+- **저장되는 것:** `bkga.rememberResults`가 켜져 있으면 바른의 검사 결과(틀린 부분, 수정 후보, 설명)가 이 컴퓨터의 VS Code 확장 저장소에 남습니다. 열쇠는 문단의 해시값입니다. **BKGA: 저장된 검사 결과 지우기**로 지우거나 설정을 끄세요.
 - **로그:** *출력 → BKGA*에는 문서 내용, 키, 응답 본문을 남기지 않습니다.
 
 ---
@@ -122,6 +177,7 @@
 | `bkga.inlineSuggestions` | `true` | 검사 후 커서가 있는 줄에 수정안을 흐린 글씨로 표시 |
 | `bkga.severity` | `auto` | 밑줄 심각도: `auto`(맞춤법은 경고, 나머지는 정보) / `error` / `warning` / `information` / `hint` |
 | `bkga.maxDocumentLength` | `200000` | 이보다 긴 문서는 검사하지 않음 |
+| `bkga.rememberResults` | `true` | 검사 결과를 이 컴퓨터에 보관해 다시 켜도 안 바뀐 문단은 보내지 않음 |
 | `bkga.bareun.endpoint` | 바른 클라우드 | 사용자 설정 전용, https만 허용 |
 | `bkga.customDictionary.*` | | 사용자 사전 (enabled, domainName, 단어 목록) |
 
@@ -140,7 +196,7 @@
 
 ## English
 
-**BKGA** fixes Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API, in one keystroke: `Cmd/Ctrl+K` → `G` checks the whole document and applies every fix; one undo reverts it. Nothing is sent while you type or when a file is opened: text goes to Bareun only when you run a command, and unchanged paragraphs that were already checked are not sent again. Code blocks, inline code, links and front matter are never checked or sent. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is fixed locally. `Cmd/Ctrl+K` → `A` only underlines what would change. Your API key is kept in the OS keychain via VS Code SecretStorage.
+**BKGA** fixes Korean spelling, spacing and standard usage in Markdown files with the [Bareun](https://bareun.ai/) Korean NLP API, in one keystroke: `Cmd/Ctrl+K` → `G` checks the whole document and applies every fix; one undo reverts it. Nothing is sent while you type or when a file is opened: text goes to Bareun only when you run a command, and only paragraphs that are new or changed are sent. Paragraphs BKGA just fixed are remembered as checked, and results survive restarts (keyed by SHA-256 of the paragraph). The Bareun API provides the corrections, explanations, rule references and the custom dictionary; BKGA adds one-key fixing, minimal sending, Markdown awareness, 한/영 keyboard-slip detection (local), offset mapping, and the visual feedback. Code blocks, inline code, links and front matter are never checked or sent. Korean typed with the keyboard left in English mode (`gktpdy` → 하세요) is fixed locally. `Cmd/Ctrl+K` → `A` only underlines what would change. Your API key is kept in the OS keychain via VS Code SecretStorage.
 
 Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set API Key) → press `Cmd/Ctrl+K` → `G` in a Markdown file.
 

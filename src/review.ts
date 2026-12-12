@@ -62,8 +62,8 @@ export async function reviewAndApply(
   }
 
   if (!review) {
-    if (doc.version === version) {
-      await applyFixes(doc, issues, checkMs);
+    if (doc.version === version && (await applyFixes(doc, issues, checkMs))) {
+      manager.rememberCurrent(doc);
     }
     return;
   }
@@ -92,11 +92,9 @@ export async function reviewAndApply(
     return;
   }
 
-  await applyFixes(
-    doc,
-    picked.map((p) => p.issue),
-    checkMs
-  );
+  if (await applyFixes(doc, picked.map((p) => p.issue), checkMs)) {
+    manager.rememberCurrent(doc);
+  }
 }
 
 export interface ApplySuggestionArgs {

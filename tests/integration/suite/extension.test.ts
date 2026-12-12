@@ -182,11 +182,15 @@ describe('BKGA in a real extension host', () => {
 
   it('replaces the stored key with one typed into settings later (renewed key)', async () => {
     const cfg = vscode.workspace.getConfiguration('bkga');
+    await check(); // send the edit the endpoint test left unsent
     await cfg.update('bareun.apiKey', 'it-test-key-0002', vscode.ConfigurationTarget.Global);
     await waitFor(() =>
       vscode.workspace.getConfiguration('bkga').inspect<string>('bareun.apiKey')?.globalValue ? undefined : true
     );
     const before = (await requests()).length;
+    await check();
+    assert.strictEqual((await requests()).length, before, 'a new key alone must not re-send checked text');
+    await editor.edit((e) => e.insert(new vscode.Position(2, 0), '키 '));
     await check();
     const reqs = await requests();
     assert.ok(reqs.length > before);
@@ -223,4 +227,31 @@ describe('BKGA in a real extension host', () => {
     await vscode.commands.executeCommand('undo');
     assert.strictEqual(doc.getText(), before);
   });
+
+  it('after 전체 고치기, nothing is re-sent; new typing sends only its own paragraph', async () => {
+    await vscode.commands.executeCommand('bkga.fixAll');
+    const afterFix = (await requests()).length;
+    await check();
+    assert.strictEqual((await requests()).length, afterFix, 'fixed paragraphs were sent again');
+
+    const at = doc.lineCount;
+    await editor.edit((e) => e.insert(new vscode.Position(at, 0), '\n\n새로 쓴 문단 되요'));
+    await check();
+    const sent = (await requests()).slice(afterFix);
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual(sent[0].body.document.content, '새로 쓴 문단 되요');
+  });
+
+  it('remembers results on disk keyed by hash, without the paragraph text', async () => {
+    await sleep(2600); // saves are batched
+    const dir = require('path').join(process.env.BKGA_USER_SETTINGS!, '..', 'globalStorage');
+    const ext = fs.readdirSync(dir).find((n: string) => n.includes('bareun-korean-grammar-assistant'));
+    assert.ok(ext, fs.readdirSync(dir).join(', '));
+    const raw = fs.readFileSync(require('path').join(dir, ext!, 'results-v1.json'), 'utf8');
+    const entries = JSON.parse(raw) as [string, unknown][];
+    assert.ok(entries.length > 0);
+    assert.ok(entries.every(([k]) => /^[0-9a-f]{64}$/.test(k)));
+    assert.ok(!raw.includes('새로 쓴 문단'), 'paragraph text must not be stored');
+  });
 });
+
