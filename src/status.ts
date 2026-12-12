@@ -38,7 +38,7 @@ export class StatusBarManager implements vscode.Disposable {
         break;
       case 'noKey':
         this.item.text = '$(key) BKGA: API 키 설정';
-        this.item.tooltip = '바른 API 키를 설정하면 전체 고치기를 쓸 수 있습니다.';
+        this.item.tooltip = '바른AI API 키를 설정하면 전체 고치기를 쓸 수 있습니다.';
         this.item.command = 'bkga.setApiKey';
         this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
         break;
@@ -64,7 +64,7 @@ export class StatusBarManager implements vscode.Disposable {
         break;
       default:
         this.item.text = '$(wand) BKGA';
-        this.item.tooltip = '클릭하거나 Cmd/Ctrl+K → A: 문서를 바른으로 보내 전체 고치기.\n입력하는 동안에는 아무것도 보내지 않습니다.';
+        this.item.tooltip = '클릭하거나 Cmd/Ctrl+K → A: 문서를 바른AI로 보내 전체 고치기.\n입력하는 동안에는 아무것도 보내지 않습니다.';
     }
     this.item.show();
   }

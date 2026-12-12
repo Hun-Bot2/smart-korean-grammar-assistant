@@ -1,16 +1,16 @@
 {
   "name": "bareun-korean-grammar-assistant",
-  "displayName": "바른 한국어 맞춤법 검사기 (BKGA)",
+  "displayName": "바른AI 한국어 맞춤법 검사기 (BKGA)",
   "publisher": "Hun-Bot",
   "version": "1.1.0",
   "engines": {
     "vscode": "^1.85.0"
   },
-  "description": "Markdown 한국어 글의 맞춤법·띄어쓰기·표준어를 바른(Bareun) AI로 검사해 단축키 한 번에 전체를 고칩니다. 입력 중에는 전송하지 않고, 한/영 전환 실수(gktpdy → 하세요)도 고칩니다. Korean spell & grammar fixer for Markdown.",
+  "description": "Markdown 한국어 글의 맞춤법·띄어쓰기·표준어를 바른AI(Bareun AI)로 검사해 단축키 한 번에 전체를 고칩니다. 입력 중에는 전송하지 않고, 한/영 전환 실수(gktpdy → 하세요)도 고칩니다. Korean spell & grammar fixer for Markdown.",
   "main": "./out/extension.js",
-  "icon": "BKGA-Small.png",
+  "icon": "media/icon.png",
   "galleryBanner": {
-    "color": "#1B2B4B",
+    "color": "#0C4478",
     "theme": "dark"
   },
   "scripts": {
@@ -57,7 +57,7 @@
   },
   "contributes": {
     "configuration": {
-      "title": "바른 한국어 문법 검사기 (BKGA)",
+      "title": "바른AI 한국어 문법 검사기 (BKGA)",
       "properties": {
         "bkga.enabled": {
           "type": "boolean",
@@ -70,7 +70,7 @@
           "default": "",
           "scope": "application",
           "order": 10,
-          "markdownDescription": "바른 교정 API 엔드포인트. 비워 두면 `https://api.bareun.ai/bareun.RevisionService/CorrectError`를 씁니다. API 키 보호를 위해 **https만 허용**되며(로컬 서버는 `http://localhost` 허용), 사용자 설정에서만 바꿀 수 있습니다."
+          "markdownDescription": "바른AI 교정 API 엔드포인트. 비워 두면 `https://api.bareun.ai/bareun.RevisionService/CorrectError`를 씁니다. API 키 보호를 위해 **https만 허용**되며(로컬 서버는 `http://localhost` 허용), 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.bareun.apiKey": {
           "type": "string",
@@ -162,7 +162,7 @@
           "default": "",
           "order": 60,
           "scope": "application",
-          "markdownDescription": "바른 사용자 사전 API 엔드포인트. 비워 두면 기본 엔드포인트를 씁니다. https만 허용되며 사용자 설정에서만 바꿀 수 있습니다."
+          "markdownDescription": "바른AI 사용자 사전 API 엔드포인트. 비워 두면 기본 엔드포인트를 씁니다. https만 허용되며 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.customDictionary.domainName": {
           "type": "string",
@@ -517,12 +517,12 @@
     "walkthroughs": [
       {
         "id": "bkga.gettingStarted",
-        "title": "바른 한국어 문법 검사기 시작하기",
+        "title": "바른AI 한국어 문법 검사기 시작하기",
         "description": "API 키를 넣고, Markdown 문서를 열고, 제안을 고치는 데까지 1분이면 됩니다.",
         "steps": [
           {
             "id": "getKey",
-            "title": "1. 바른 API 키 발급",
+            "title": "1. 바른AI API 키 발급",
             "description": "bareun.ai에 가입하고 API 키를 발급받으세요.\n[bareun.ai 열기](command:bkga.getApiKey)",
             "media": {
               "markdown": "media/walkthrough/key.md"
@@ -545,7 +545,7 @@
           {
             "id": "fix",
             "title": "3. 전체 고치기",
-            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `A`를 누르면 그때 문서를 바른으로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
+            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `A`를 누르면 그때 문서를 바른AI로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },
@@ -588,7 +588,8 @@
     "proofreading",
     "markdown",
     "bareun",
-    "바른",
+    "bareun ai",
+    "바른AI",
     "hangul",
     "writing",
     "오타",
