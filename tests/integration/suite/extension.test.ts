@@ -200,4 +200,32 @@ describe('BKGA in a real extension host', () => {
       `selected '${selected}'`
     );
   });
+
+  const flaggedText = () =>
+    bkgaDiagnostics(doc.uri).map((d) => `${d.range.start.line}:${doc.getText(d.range)}`);
+
+  it('fixes every issue on the current line in one keystroke', async () => {
+    const at = doc.lineCount;
+    await editor.edit((e) => e.insert(new vscode.Position(at, 0), '\n줄1 되요 또 되요\n줄2 되요\n'));
+    const l1 = at; // the document has no trailing newline: the insert lands at the end of the last line
+    await waitFor(() => (flaggedText().filter((t) => t.startsWith(`${l1}:`)).length === 2 ? true : undefined)).catch(() => {
+      throw new Error(`flagged: ${flaggedText().join(", ")} / line ${l1}: ${doc.lineAt(l1).text}`);
+    });
+    editor.selection = new vscode.Selection(l1, 0, l1, 0);
+    await vscode.commands.executeCommand('bkga.fixLine');
+    assert.strictEqual(doc.lineAt(l1).text, '줄1 돼요 또 돼요');
+    assert.strictEqual(doc.lineAt(l1 + 1).text, '줄2 되요', 'other lines untouched');
+  });
+
+  it('fixes the whole document in one keystroke and one undo step', async () => {
+    await waitFor(() => (flaggedText().some((t) => t.endsWith(':되요')) ? true : undefined));
+    const before = doc.getText();
+    await vscode.commands.executeCommand('bkga.fixAll');
+    const after = doc.getText();
+    assert.ok(!after.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').includes('되요'), after);
+    assert.ok(after.includes('코드비밀 되요'), 'code block untouched');
+    await vscode.window.showTextDocument(doc);
+    await vscode.commands.executeCommand('undo');
+    assert.strictEqual(doc.getText(), before);
+  });
 });
