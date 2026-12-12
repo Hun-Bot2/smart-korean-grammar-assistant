@@ -32,8 +32,12 @@ specs/**
 !CHANGELOG.md
 !LICENSE
 !PUBLISHING.md
+!media/**
 *.log
 .DS_Store
 *.svg
 tsconfig.test.json
 bareun_korean_grammer_checker.png
+out/**/*.map
+out-test/**
+.vscode-test/**

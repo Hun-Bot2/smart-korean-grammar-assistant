@@ -1,90 +1,86 @@
 import * as vscode from 'vscode';
+import { categoryInfo } from './core/categories';
+import { DocState } from './diagnostics';
 
-export type AnalysisState = 'idle' | 'analyzing' | 'success' | 'error' | 'fallback';
-
-/**
- * Manages the status bar item showing analysis state and issue count.
- */
-export class StatusBarManager {
-  private statusBarItem: vscode.StatusBarItem;
-  private issueCount: number = 0;
-  private state: AnalysisState = 'idle';
+/** Shows the state of the active document only; hidden for non-Markdown editors. */
+export class StatusBarManager implements vscode.Disposable {
+  private readonly item = vscode.window.createStatusBarItem(
+    'bkga.status',
+    vscode.StatusBarAlignment.Right,
+    100
+  );
 
   constructor() {
-    this.statusBarItem = vscode.window.createStatusBarItem(
-      vscode.StatusBarAlignment.Right,
-      100
-    );
-    this.statusBarItem.command = 'bkga.showOutput';
-    this.updateStatusBar();
-    this.statusBarItem.show();
+    this.item.name = 'BKGA 한국어 문법 검사';
   }
 
-  /**
-   * Update the analysis state (idle, analyzing, success, error)
-   */
-  setState(state: AnalysisState): void {
-    this.state = state;
-    this.updateStatusBar();
-  }
-
-  /**
-   * Update the issue count displayed in status bar
-   */
-  setIssueCount(count: number): void {
-    this.issueCount = count;
-    this.updateStatusBar();
-  }
-
-  /**
-   * Update status bar text and icon based on current state
-   */
-  private updateStatusBar(): void {
-    switch (this.state) {
-      case 'analyzing':
-        this.statusBarItem.text = '$(sync~spin) BKGA: 분석 중...';
-        this.statusBarItem.tooltip = 'Korean Grammar Assistant가 문서를 분석하고 있습니다';
-        this.statusBarItem.backgroundColor = undefined;
-        break;
-
-      case 'error':
-        this.statusBarItem.text = '$(error) BKGA: 오류';
-        this.statusBarItem.tooltip = '분석 중 오류가 발생했습니다. 출력 패널을 확인하세요';
-        this.statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
-        break;
-
-      case 'success':
-        if (this.issueCount > 0) {
-          this.statusBarItem.text = `$(warning) BKGA: ${this.issueCount}개 문제`;
-          this.statusBarItem.tooltip = `${this.issueCount}개의 문법/맞춤법 문제 발견`;
-          this.statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-        } else {
-          this.statusBarItem.text = '$(check) BKGA: 문제 없음';
-          this.statusBarItem.tooltip = '문법/맞춤법 문제가 발견되지 않았습니다';
-          this.statusBarItem.backgroundColor = undefined;
-        }
-        break;
-
-      case 'fallback':
-        this.statusBarItem.text = '$(shield) BKGA: 로컬 검사';
-        this.statusBarItem.tooltip =
-          'Bareun API 응답이 없어 로컬 휴리스틱만 실행 중입니다. 설정에서 API 키/엔드포인트를 확인하세요.';
-        this.statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-        break;
-
-      case 'idle':
-      default:
-        this.statusBarItem.text = '$(book) BKGA';
-        this.statusBarItem.tooltip = 'Smart Korean Grammar Assistant';
-        this.statusBarItem.backgroundColor = undefined;
-        break;
+  update(state: DocState | undefined, relevant: boolean, diagnosticCount: number): void {
+    if (!relevant) {
+      this.item.hide();
+      return;
     }
+    this.item.backgroundColor = undefined;
+    this.item.command = 'bkga.showOutput';
+
+    switch (state?.status) {
+      case 'analyzing':
+        this.item.text = '$(sync~spin) BKGA';
+        this.item.tooltip = '한국어 문법을 검사하고 있습니다…';
+        break;
+      case 'noKey':
+        this.item.text = '$(key) BKGA: API 키 설정';
+        this.item.tooltip = '바른 API 키를 설정하면 검사를 시작합니다.';
+        this.item.command = 'bkga.setApiKey';
+        this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+        break;
+      case 'disabled':
+        this.item.text = '$(circle-slash) BKGA';
+        this.item.tooltip = '이 문서는 검사하지 않습니다 (비활성화 또는 includePaths 밖). 클릭하면 켜고 끕니다.';
+        this.item.command = 'bkga.toggleEnabled';
+        break;
+      case 'tooLarge':
+        this.item.text = '$(info) BKGA: 문서가 큼';
+        this.item.tooltip = '문서가 bkga.maxDocumentLength보다 커서 검사하지 않았습니다.';
+        this.item.command = 'bkga.openSettings';
+        break;
+      case 'error':
+        this.item.text = '$(error) BKGA';
+        this.item.tooltip = `검사 실패: ${state.error?.message ?? '알 수 없는 오류'}\n클릭하면 로그를 엽니다.`;
+        this.item.command = 'bkga.showLog';
+        this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
+        break;
+      case 'ok':
+        this.item.text = diagnosticCount > 0 ? `$(edit) BKGA ${diagnosticCount}` : '$(check) BKGA';
+        this.item.tooltip = this.breakdown(state, diagnosticCount);
+        break;
+      default:
+        this.item.text = '$(book) BKGA';
+        this.item.tooltip = '바른 한국어 문법 검사기';
+    }
+    this.item.show();
   }
 
-  /**
-   * Clean up resources
-   */
+  private breakdown(state: DocState, count: number): vscode.MarkdownString {
+    const md = new vscode.MarkdownString();
+    if (count === 0) {
+      md.appendText('이 문서에서 발견된 문제가 없습니다.');
+      return md;
+    }
+    const counts = new Map<string, number>();
+    for (const issue of state.issues) {
+      const label = categoryInfo(issue.category).label;
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    md.appendMarkdown(`**이 문서: ${count}건**\n\n`);
+    for (const [label, n] of [...counts].sort((a, b) => b[1] - a[1])) {
+      md.appendText(`${label}: ${n}`);
+      md.appendMarkdown('  \n');
+    }
+    md.appendMarkdown('\n클릭하면 문제 패널을 엽니다.');
+    return md;
+  }
+
   dispose(): void {
-    this.statusBarItem.dispose();
+    this.item.dispose();
   }
 }
