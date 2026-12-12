@@ -2,9 +2,9 @@
   "name": "bareun-korean-grammar-assistant",
   "displayName": "바른 한국어 문법 검사기 & 교정기",
   "publisher": "Hun-Bot",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "engines": {
-    "vscode": "^1.75.0"
+    "vscode": "^1.85.0"
   },
   "description": "바른 NLP 기반의 스마트 한국어 문법 검사기 확장 기능입니다. Markdown 문서의 맞춤법, 띄어쓰기, 표준어, 통계적 교정 진단을 제공합니다.",
   "main": "./out/extension.js",
@@ -18,9 +18,11 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "prepare": "npm run compile",
-    "test": "NODE_NO_WARNINGS=1 mocha -r ts-node/register --project tsconfig.test.json tests/**/*.test.ts --timeout 10000",
+    "test": "NODE_NO_WARNINGS=1 mocha -r ts-node/register --project tsconfig.test.json 'tests/unit/**/*.test.ts' --timeout 10000",
     "package": "vsce package",
-    "publish": "vsce publish"
+    "publish": "vsce publish",
+    "lint:types": "tsc -p ./ --noEmit",
+    "test:integration": "tsc -p tsconfig.integration.json && node out-test/integration/runTest.js"
   },
   "author": {
     "name": "Hun-Bot"
@@ -28,33 +30,75 @@
   "license": "MIT",
   "devDependencies": {
     "@types/chai": "^4.3.0",
-    "@types/mocha": "^10.0.0",
-    "@types/node": "^18.0.0",
-    "@types/vscode": "^1.75.0",
-    "@vscode/test-electron": "^2.0.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^18.19.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/test-electron": "^3.1.0",
     "chai": "^4.3.0",
-    "mocha": "^10.0.0",
+    "mocha": "^11.8.0",
     "ts-node": "^10.9.1",
     "typescript": "^5.0.0"
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "제한 모드에서는 워크스페이스가 지정한 사용자 사전 설정을 무시합니다.",
+      "restrictedConfigurations": [
+        "bkga.customDictionary.enabled",
+        "bkga.customDictionary.domainName",
+        "bkga.customDictionary.npSet",
+        "bkga.customDictionary.cpSet",
+        "bkga.customDictionary.cpCaretSet",
+        "bkga.customDictionary.vvSet",
+        "bkga.customDictionary.vaSet"
+      ]
+    },
+    "virtualWorkspaces": false
+  },
   "contributes": {
     "configuration": {
-      "title": "Bareun Korean Grammar Assistant",
+      "title": "바른 한국어 문법 검사기 (BKGA)",
       "properties": {
+        "bkga.enabled": {
+          "type": "boolean",
+          "default": true,
+          "order": 0,
+          "description": "한국어 문법 검사를 켭니다."
+        },
         "bkga.bareun.endpoint": {
           "type": "string",
           "default": "",
-          "description": "Bareun NLP endpoint (default: https://api.bareun.ai/bareun.RevisionService/CorrectError). Leave empty to use the default cloud endpoint or set a custom URL."
+          "scope": "application",
+          "order": 10,
+          "markdownDescription": "바른 교정 API 엔드포인트. 비워 두면 `https://api.bareun.ai/bareun.RevisionService/CorrectError`를 씁니다. API 키 보호를 위해 **https만 허용**되며(로컬 서버는 `http://localhost` 허용), 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.bareun.apiKey": {
           "type": "string",
           "default": "",
-          "description": "API key for Bareun cloud service (optional)."
+          "scope": "application",
+          "order": 99,
+          "markdownDeprecationMessage": "API 키는 이제 OS 보안 저장소에 보관합니다. 명령 팔레트에서 `BKGA: API 키 설정`을 실행하세요. 여기 남은 값은 자동으로 옮겨진 뒤 지워집니다.",
+          "description": "(사용 중단) 명령 \"BKGA: API 키 설정\"을 사용하세요."
         },
-        "bkga.enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable Smart Korean Grammar Assistant diagnostics"
+        "bkga.severity": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "error",
+            "warning",
+            "information",
+            "hint"
+          ],
+          "default": "auto",
+          "order": 20,
+          "enumDescriptions": [
+            "맞춤법·오탈자는 경고, 나머지는 정보 (권장)",
+            "모두 오류",
+            "모두 경고",
+            "모두 정보",
+            "모두 힌트 (밑줄 대신 점 표시, 문제 패널에 안 나옴)"
+          ],
+          "description": "문제의 심각도 표시 방식."
         },
         "bkga.includePaths": {
           "type": "array",
@@ -64,27 +108,51 @@
           "default": [
             "**/*.md"
           ],
-          "description": "Glob patterns for files to analyze (e.g., ['content/blog/**/*.md']). Empty array means all .md files."
+          "order": 30,
+          "markdownDescription": "검사할 파일의 glob 패턴 (예: `[\"content/blog/**/*.md\"]`). 빈 배열이면 모든 Markdown 파일을 검사합니다."
+        },
+        "bkga.ignoreWords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "order": 40,
+          "description": "진단을 표시하지 않을 단어 목록. 빠른 수정의 \"무시하기\"로 추가됩니다."
         },
         "bkga.ignoreEnglishInMarkdown": {
           "type": "boolean",
           "default": true,
-          "description": "Markdown 문서에서 영어 텍스트에 대해서는 문법 진단을 생성하지 않습니다."
+          "order": 41,
+          "description": "영어로만 된 부분에는 진단을 표시하지 않습니다."
+        },
+        "bkga.maxDocumentLength": {
+          "type": "number",
+          "default": 200000,
+          "minimum": 1000,
+          "order": 50,
+          "description": "이보다 긴 문서(문자 수)는 자동 검사하지 않습니다."
         },
         "bkga.customDictionary.enabled": {
           "type": "boolean",
           "default": false,
-          "description": "Bareun 사용자 사전 연동을 활성화합니다."
+          "description": "Bareun 사용자 사전 연동을 활성화합니다.",
+          "order": 60
         },
         "bkga.customDictionary.endpoint": {
           "type": "string",
           "default": "",
-          "description": "Bareun 사용자 사전을 업데이트할 API 엔드포인트 (기본: https://api.bareun.ai/bareun.CustomDictionaryService/UpdateCustomDictionary). 비워 두면 기본 엔드포인트를 사용합니다."
+          "order": 60,
+          "scope": "application",
+          "markdownDescription": "바른 사용자 사전 API 엔드포인트. 비워 두면 기본 엔드포인트를 씁니다. https만 허용되며 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.customDictionary.domainName": {
           "type": "string",
           "default": "",
-          "description": "사용자 사전을 식별할 도메인 이름 (영문/숫자/-/_)."
+          "description": "사용자 사전을 식별할 도메인 이름 (영문/숫자/-/_).",
+          "order": 60,
+          "pattern": "^([A-Za-z0-9_-]{1,64})?$",
+          "patternErrorMessage": "영문, 숫자, -, _ 만 1~64자"
         },
         "bkga.customDictionary.npSet": {
           "type": "array",
@@ -92,7 +160,8 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "default": [],
+          "order": 60
         },
         "bkga.customDictionary.cpSet": {
           "type": "array",
@@ -100,7 +169,8 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "default": [],
+          "order": 60
         },
         "bkga.customDictionary.cpCaretSet": {
           "type": "array",
@@ -108,7 +178,8 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "default": [],
+          "order": 60
         },
         "bkga.customDictionary.vvSet": {
           "type": "array",
@@ -116,7 +187,8 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "default": [],
+          "order": 60
         },
         "bkga.customDictionary.vaSet": {
           "type": "array",
@@ -124,92 +196,141 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "default": [],
+          "order": 60
         }
       }
     },
     "colors": [
       {
         "id": "bkga.spelling",
-        "description": "맞춤법 오류 밑줄 색상",
+        "description": "개요 눈금자: 맞춤법·오탈자",
         "defaults": {
-          "dark": "#ff4444",
-          "light": "#ff0000",
-          "highContrast": "#ff4444"
+          "dark": "#E69F00",
+          "light": "#C26A00",
+          "highContrast": "#FFB000"
         }
       },
       {
         "id": "bkga.spacing",
-        "description": "띄어쓰기 오류 밑줄 색상",
+        "description": "개요 눈금자: 띄어쓰기",
         "defaults": {
-          "dark": "#ffcc00",
-          "light": "#ff9900",
-          "highContrast": "#ffcc00"
+          "dark": "#56B4E9",
+          "light": "#0072B2",
+          "highContrast": "#56B4E9"
         }
       },
       {
-        "id": "bkga.standard",
-        "description": "표준어 의심 밑줄 색상",
+        "id": "bkga.vocabulary",
+        "description": "개요 눈금자: 표준어·외래어·혼동 단어",
         "defaults": {
-          "dark": "#bb44ff",
-          "light": "#9933cc",
-          "highContrast": "#bb44ff"
+          "dark": "#CC79A7",
+          "light": "#A8507F",
+          "highContrast": "#E08FC0"
         }
       },
       {
-        "id": "bkga.statistical",
-        "description": "통계적 교정 밑줄 색상",
+        "id": "bkga.other",
+        "description": "개요 눈금자: 문장·확인 필요·기타",
         "defaults": {
-          "dark": "#4488ff",
-          "light": "#0066cc",
-          "highContrast": "#4488ff"
+          "dark": "#999999",
+          "light": "#666666",
+          "highContrast": "#CCCCCC"
         }
       }
     ],
     "commands": [
       {
-        "command": "bkga.openSettings",
-        "title": "BKGA (Bareun Korean Grammar): 설정 열기"
+        "command": "bkga.setApiKey",
+        "title": "API 키 설정",
+        "category": "BKGA",
+        "icon": "$(key)"
       },
       {
-        "command": "bkga.debugStatus",
-        "title": "BKGA (Bareun Korean Grammar): Debug Status"
+        "command": "bkga.clearApiKey",
+        "title": "API 키 삭제",
+        "category": "BKGA"
       },
       {
-        "command": "bkga.toggleEnabled",
-        "title": "BKGA (Bareun Korean Grammar): 활성화/비활성화"
+        "command": "bkga.getApiKey",
+        "title": "API 키 발급받기 (bareun.ai)",
+        "category": "BKGA"
       },
       {
         "command": "bkga.analyzeDocument",
-        "title": "BKGA (Bareun Korean Grammar): 현재 문서 분석"
+        "title": "현재 문서 다시 검사",
+        "category": "BKGA",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "bkga.fixDocument",
+        "title": "문서의 모든 제안 검토 후 적용",
+        "category": "BKGA"
       },
       {
         "command": "bkga.fixSelection",
-        "title": "BKGA (Bareun Korean Grammar): 선택 영역 자동 수정"
+        "title": "선택 영역 제안 검토 후 적용",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.toggleEnabled",
+        "title": "켜기/끄기",
+        "category": "BKGA"
       },
       {
         "command": "bkga.showOutput",
-        "title": "BKGA (Bareun Korean Grammar): 문제 패널 보기"
+        "title": "문제 패널 열기",
+        "category": "BKGA"
       },
       {
-        "command": "bkga.syncCustomDictionary",
-        "title": "BKGA (Bareun Korean Grammar): 사용자 사전 동기화"
+        "command": "bkga.showLog",
+        "title": "로그 보기",
+        "category": "BKGA"
       },
       {
-        "command": "bkga.addSelectionToCustomDictionary",
-        "title": "BKGA (Bareun Korean Grammar): 선택 텍스트를 사용자 사전에 추가"
+        "command": "bkga.openSettings",
+        "title": "설정 열기",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.debugStatus",
+        "title": "상태 진단",
+        "category": "BKGA"
       },
       {
         "command": "bkga.showCustomDictionary",
-        "title": "BKGA (Bareun Korean Grammar): 사용자 사전 패널 열기"
+        "title": "사용자 사전 보기",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.syncCustomDictionary",
+        "title": "사용자 사전 동기화",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.addSelectionToCustomDictionary",
+        "title": "선택 텍스트를 사용자 사전에 추가",
+        "category": "BKGA"
       },
       {
         "command": "bkga.addWordToCustomDictionary",
-        "title": "BKGA (Bareun Korean Grammar): 단어를 사용자 사전에 추가"
+        "title": "단어를 사용자 사전에 추가",
+        "category": "BKGA"
       },
       {
         "command": "bkga.removeWordFromCustomDictionary",
-        "title": "BKGA (Bareun Korean Grammar): 단어를 사용자 사전에서 삭제"
+        "title": "단어를 사용자 사전에서 삭제",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.ignoreWord",
+        "title": "단어 무시",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.applySuggestion",
+        "title": "제안 적용",
+        "category": "BKGA"
       }
     ],
     "keybindings": [
@@ -232,16 +353,123 @@
         "when": "editorTextFocus && editorLangId == markdown && editorHasSelection"
       },
       {
+        "command": "bkga.fixDocument",
+        "key": "ctrl+k g shift+f",
+        "mac": "cmd+k g shift+f",
+        "when": "editorTextFocus && editorLangId == markdown"
+      },
+      {
         "command": "bkga.showCustomDictionary",
         "key": "ctrl+k g d",
         "mac": "cmd+k g d",
         "when": "editorTextFocus"
       }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "bkga.addWordToCustomDictionary",
+          "when": "false"
+        },
+        {
+          "command": "bkga.removeWordFromCustomDictionary",
+          "when": "false"
+        },
+        {
+          "command": "bkga.ignoreWord",
+          "when": "false"
+        },
+        {
+          "command": "bkga.applySuggestion",
+          "when": "false"
+        },
+        {
+          "command": "bkga.fixSelection",
+          "when": "editorLangId == markdown && editorHasSelection"
+        },
+        {
+          "command": "bkga.addSelectionToCustomDictionary",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "bkga.fixDocument",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "bkga.analyzeDocument",
+          "when": "editorLangId == markdown"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "bkga.fixSelection",
+          "when": "editorLangId == markdown && editorHasSelection",
+          "group": "1_modification@90"
+        },
+        {
+          "command": "bkga.addSelectionToCustomDictionary",
+          "when": "editorLangId == markdown && editorHasSelection",
+          "group": "1_modification@91"
+        }
+      ]
+    },
+    "walkthroughs": [
+      {
+        "id": "bkga.gettingStarted",
+        "title": "바른 한국어 문법 검사기 시작하기",
+        "description": "API 키를 넣고, Markdown 문서를 열고, 제안을 고치는 데까지 1분이면 됩니다.",
+        "steps": [
+          {
+            "id": "getKey",
+            "title": "1. 바른 API 키 발급",
+            "description": "bareun.ai에 가입하고 API 키를 발급받으세요.\n[bareun.ai 열기](command:bkga.getApiKey)",
+            "media": {
+              "markdown": "media/walkthrough/key.md"
+            },
+            "completionEvents": [
+              "onCommand:bkga.getApiKey"
+            ]
+          },
+          {
+            "id": "setKey",
+            "title": "2. API 키 저장",
+            "description": "키는 settings.json이 아니라 OS 보안 저장소(키체인)에 저장됩니다.\n[API 키 설정](command:bkga.setApiKey)",
+            "media": {
+              "markdown": "media/walkthrough/key.md"
+            },
+            "completionEvents": [
+              "onCommand:bkga.setApiKey"
+            ]
+          },
+          {
+            "id": "fix",
+            "title": "3. Markdown 문서에서 고치기",
+            "description": "밑줄에 마우스를 올리면 이유와 수정 버튼이 나옵니다. `Cmd/Ctrl + .`로 빠른 수정, `Cmd/Ctrl+K G Shift+F`로 문서 전체를 검토하며 고칠 수 있습니다.",
+            "media": {
+              "markdown": "media/walkthrough/fix.md"
+            },
+            "completionEvents": [
+              "onCommand:bkga.fixDocument",
+              "onCommand:bkga.applySuggestion"
+            ]
+          },
+          {
+            "id": "dict",
+            "title": "4. 사용자 사전 (선택)",
+            "description": "고유명사나 전문 용어가 계속 지적되면 빠른 수정에서 \"사용자 사전에 추가\"를 고르세요.\n[사용자 사전 보기](command:bkga.showCustomDictionary)",
+            "media": {
+              "markdown": "media/walkthrough/dictionary.md"
+            },
+            "completionEvents": [
+              "onCommand:bkga.showCustomDictionary"
+            ]
+          }
+        ]
+      }
     ]
   },
   "activationEvents": [
-    "onLanguage:markdown",
-    "onStartupFinished"
+    "onLanguage:markdown"
   ],
   "categories": [
     "Linters",

@@ -1,0 +1,142 @@
+import * as assert from 'assert';
+import * as fs from 'fs';
+import * as vscode from 'vscode';
+
+const port = process.env.BKGA_MOCK_PORT;
+
+async function requests(): Promise<any[]> {
+  const res = await fetch(`http://127.0.0.1:${port}/__requests`);
+  return (await res.json()) as any[];
+}
+
+async function waitFor<T>(fn: () => T | undefined | Promise<T | undefined>, ms = 10000): Promise<T> {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const v = await fn();
+    if (v) {
+      return v;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('timed out');
+}
+
+const bkgaDiagnostics = (uri: vscode.Uri) =>
+  vscode.languages.getDiagnostics(uri).filter((d) => d.source === 'BKGA');
+
+describe('BKGA in a real extension host', () => {
+  let doc: vscode.TextDocument;
+  let editor: vscode.TextEditor;
+
+  const content = [
+    '# 🔴 테스트 🎉',
+    '',
+    '😀😀 이거 안되요 정말 되요.',
+    '',
+    '```',
+    '코드비밀 되요',
+    '```',
+    '',
+    '`되요` 는 인라인 코드라 무시.',
+  ].join('\n');
+
+  before(async () => {
+    doc = await vscode.workspace.openTextDocument({ language: 'markdown', content });
+    editor = await vscode.window.showTextDocument(doc);
+  });
+
+  it('moves the legacy settings key into SecretStorage', async () => {
+    const inspected = await waitFor(() => {
+      const v = vscode.workspace.getConfiguration('bkga').inspect<string>('bareun.apiKey');
+      return v?.globalValue ? undefined : v;
+    });
+    assert.ok(inspected);
+    const raw = fs.readFileSync(process.env.BKGA_USER_SETTINGS!, 'utf8');
+    assert.ok(!raw.includes('it-test-key-0001'), 'key must be gone from settings.json');
+  });
+
+  it('places diagnostics exactly on 되요 after emoji (UTF-32 → UTF-16)', async () => {
+    const diags = await waitFor(() => {
+      const d = bkgaDiagnostics(doc.uri);
+      return d.length > 0 ? d : undefined;
+    });
+    assert.strictEqual(diags.length, 2, diags.map((d) => d.message).join('\n'));
+    for (const d of diags) {
+      assert.strictEqual(doc.getText(d.range), '되요');
+      assert.strictEqual(d.range.start.line, 2);
+      assert.ok(d.message.includes("'되요' → '돼요'"));
+    }
+  });
+
+  it('sends the key, never sends fenced code, and keeps prose out of logs', async () => {
+    const reqs = await requests();
+    assert.ok(reqs.length > 0);
+    for (const r of reqs) {
+      assert.strictEqual(r.apiKey, 'it-test-key-0001');
+      assert.ok(!JSON.stringify(r.body).includes('코드비밀'), 'fenced code leaked');
+      assert.strictEqual(r.body.encoding_type, 'UTF32');
+    }
+  });
+
+  it('shows Bareun help and only BKGA command links in the hover', async () => {
+    const d = bkgaDiagnostics(doc.uri)[0];
+    const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
+      'vscode.executeHoverProvider',
+      doc.uri,
+      d.range.start.translate(0, 1)
+    );
+    const text = hovers
+      .flatMap((h) => h.contents)
+      .map((c) => (typeof c === 'string' ? c : (c as vscode.MarkdownString).value))
+      .join('\n');
+    assert.ok(text.includes('돼요'), text);
+    assert.ok(text.includes('준말'), text);
+    for (const m of text.matchAll(/command:([\w.]+)/g)) {
+      assert.ok(m[1].startsWith('bkga.'), m[1]);
+    }
+  });
+
+  it('offers a labelled quick fix that edits the right characters', async () => {
+    const d = bkgaDiagnostics(doc.uri)[0];
+    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+      'vscode.executeCodeActionProvider',
+      doc.uri,
+      d.range
+    );
+    const fix = actions.find((a) => a.title.includes("'되요' → '돼요'"));
+    assert.ok(fix?.edit, actions.map((a) => a.title).join(', '));
+    assert.ok(actions.some((a) => a.title.includes('무시하기')));
+    assert.ok(actions.some((a) => a.title.includes('사용자 사전')));
+    await vscode.workspace.applyEdit(fix!.edit!);
+    assert.ok(doc.getText().includes('😀😀 이거 안돼요 정말 되요.'), doc.getText());
+  });
+
+  it('re-analyses only the changed paragraph', async () => {
+    const before = (await requests()).length;
+    await waitFor(() => (bkgaDiagnostics(doc.uri).length === 1 ? true : undefined));
+    const after = await requests();
+    const newOnes = after.slice(before);
+    assert.ok(newOnes.length <= 1);
+    for (const r of newOnes) {
+      assert.ok(!r.body.document.content.includes('테스트'), 'unchanged heading was re-sent');
+    }
+  });
+
+  it('ignores a word via the quick fix command', async () => {
+    await vscode.commands.executeCommand('bkga.ignoreWord', { word: '되요' });
+    await waitFor(() => (bkgaDiagnostics(doc.uri).length === 0 ? true : undefined));
+    await vscode.workspace.getConfiguration('bkga').update('ignoreWords', undefined, vscode.ConfigurationTarget.Global);
+  });
+
+  it('rejects a remote http endpoint instead of sending the key', async () => {
+    const cfg = vscode.workspace.getConfiguration('bkga');
+    const original = cfg.get<string>('bareun.endpoint');
+    const before = (await requests()).length;
+    await cfg.update('bareun.endpoint', 'http://example.com/x', vscode.ConfigurationTarget.Global);
+    await editor.edit((e) => e.insert(new vscode.Position(2, 0), '새 '));
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.strictEqual(bkgaDiagnostics(doc.uri).length, 0);
+    assert.strictEqual((await requests()).length, before);
+    await cfg.update('bareun.endpoint', original, vscode.ConfigurationTarget.Global);
+  });
+});

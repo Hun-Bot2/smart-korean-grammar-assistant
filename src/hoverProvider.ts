@@ -1,202 +1,106 @@
 import * as vscode from 'vscode';
-import { DiagnosticsManager } from './diagnostics';
+import { categoryInfo } from './core/categories';
+import { escapeMarkdown, inlineCode } from './core/escape';
 import { CustomDictionaryService } from './customDictionary';
-import { DICT_CATEGORY_LABELS, DictKey } from './customDictionaryMeta';
+import { DICT_CATEGORY_LABELS, DICT_KEY_BY_POS } from './customDictionaryMeta';
+import { DIAGNOSTIC_SOURCE, DiagnosticsManager } from './diagnostics';
+
+/** The only commands a hover link may run. Document text never becomes a link. */
+export const HOVER_COMMANDS = [
+  'bkga.applySuggestion',
+  'bkga.ignoreWord',
+  'bkga.addWordToCustomDictionary',
+  'bkga.removeWordFromCustomDictionary',
+  'bkga.showCustomDictionary',
+];
+
+function commandLink(icon: string, label: string, command: string, args: unknown): string {
+  return `[$(${icon}) ${escapeMarkdown(label)}](command:${command}?${encodeArgs(args)})`;
+}
+
+function encodeArgs(args: unknown): string {
+  // encodeURIComponent leaves ()'!*~ alone; an unbalanced paren would end the link early.
+  return encodeURIComponent(JSON.stringify([args])).replace(
+    /[()'!*~]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+}
 
 /**
- * Provides hover information for Korean grammar diagnostics.
- * Shows detailed explanations and suggestions when hovering over underlined issues.
+ * Details on demand: the hover appears only over a flagged span, and carries the
+ * category, the change, Bareun's explanation and one-click actions.
  */
 export class BkgaHoverProvider implements vscode.HoverProvider {
   constructor(
-    private diagnosticsManager: DiagnosticsManager,
-    private customDictionary: CustomDictionaryService
+    private readonly diagnostics: DiagnosticsManager,
+    private readonly dictionary: CustomDictionaryService
   ) {}
 
-  provideHover(
-    document: vscode.TextDocument,
-    position: vscode.Position,
-    token: vscode.CancellationToken
-  ): vscode.ProviderResult<vscode.Hover> {
-    const diagnostics = this.diagnosticsManager.getDiagnostics(document.uri);
-    const diagnostic = diagnostics?.find((d) => d.range.contains(position));
-
-    const wordRange = document.getWordRangeAtPosition(
-      position,
-      /[가-힣A-Za-z0-9_^·-]+/
-    );
-    const hoveredWord = wordRange ? document.getText(wordRange) : '';
-    const dictEnabled = this.customDictionary.isEnabled();
-    const dictMatches = hoveredWord && dictEnabled ? this.customDictionary.lookup(hoveredWord) : [];
-
-    if (!diagnostic && (!dictEnabled || !dictMatches.length) && !hoveredWord) {
-      return null;
+  provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
+    const diag = this.diagnostics
+      .getDiagnostics(document.uri)
+      .find((d) => d.source === DIAGNOSTIC_SOURCE && d.range.contains(position));
+    const issue = diag && this.diagnostics.getIssue(diag);
+    if (!diag || !issue) {
+      return undefined;
     }
 
-    const markdown = new vscode.MarkdownString();
-    markdown.isTrusted = true;
-    markdown.supportHtml = true;
+    const md = new vscode.MarkdownString(undefined, true);
+    md.isTrusted = { enabledCommands: HOVER_COMMANDS };
+    md.supportHtml = false;
 
-    if (diagnostic) {
-      const originalText = document.getText(diagnostic.range);
-      const suggestion = (diagnostic as any).suggestion;
-      const category = (diagnostic.code as string) || '';
-      const categoryInfo = this.getCategoryInfo(category);
+    const info = categoryInfo(issue.category);
+    md.appendMarkdown(`**${escapeMarkdown(info.label)}** · BKGA\n\n`);
 
-      markdown.appendMarkdown(`#🇰🇷 ${categoryInfo.name}\n\n`);
+    const original = document.getText(diag.range);
+    const links: string[] = [];
+    issue.suggestions.slice(0, 3).forEach((s, i) => {
+      md.appendMarkdown(`${i === 0 ? '' : '또는 '}${inlineCode(original)} → ${inlineCode(s)}\n\n`);
+      links.push(
+        commandLink('check', i === 0 ? '수정' : `'${s.slice(0, 20)}'(으)로 수정`, 'bkga.applySuggestion', {
+          uri: document.uri.toString(),
+          version: document.version,
+          start: document.offsetAt(diag.range.start),
+          end: document.offsetAt(diag.range.end),
+          original,
+          replacement: s,
+        })
+      );
+    });
 
-      if (suggestion && suggestion !== originalText) {
-        const diff = this.buildDiffHighlight(originalText, suggestion);
-        markdown.appendMarkdown(`**원문**: ${diff.originalHtml}\n\n`);
-        markdown.appendMarkdown(`**대치어**: ${diff.suggestionHtml}\n\n`);
-        if (diff.diffBlock) {
-          markdown.appendMarkdown(`**변경 내용**:\n`);
-          markdown.appendCodeblock(diff.diffBlock, 'diff');
-          markdown.appendMarkdown(`\n`);
-        }
-        markdown.appendMarkdown(`**도움말**: ${diagnostic.message}\n\n`);
-        markdown.appendMarkdown(`---\n\n`);
-        markdown.appendMarkdown(
-          `💡 _빠른 수정을 적용하려면 전구 아이콘을 클릭하거나 \`Cmd+.\` 를 누르세요_`
+    if (issue.help?.comment) {
+      md.appendText(issue.help.comment);
+      md.appendMarkdown('\n\n');
+    }
+    if (issue.help?.ruleArticle) {
+      md.appendMarkdown('_근거: ');
+      md.appendText(issue.help.ruleArticle);
+      md.appendMarkdown('_\n\n');
+    }
+
+    const word = (issue.lemma || original).trim();
+    if (word && !/\s/.test(word)) {
+      if (!/\s/.test(original.trim()) && original.trim()) {
+        links.push(commandLink('eye-closed', '무시', 'bkga.ignoreWord', { word: original.trim() }));
+      }
+      const registered = this.dictionary.lookup(word);
+      if (registered.length > 0) {
+        md.appendMarkdown(
+          `$(book) ${inlineCode(word)}은(는) ${escapeMarkdown(
+            registered.map((k) => DICT_CATEGORY_LABELS[k].title).join(', ')
+          )}에 등록되어 있습니다.\n\n`
         );
       } else {
-        markdown.appendMarkdown(`**도움말**: ${diagnostic.message}\n\n`);
+        links.push(
+          commandLink('book', '사전에 추가', 'bkga.addWordToCustomDictionary', {
+            word,
+            suggestedDictKey: issue.pos ? DICT_KEY_BY_POS[issue.pos] : undefined,
+          })
+        );
       }
     }
 
-    if (dictEnabled && hoveredWord) {
-      if (diagnostic) {
-        markdown.appendMarkdown(`\n\n---\n\n`);
-      }
-      markdown.appendMarkdown(this.buildCustomDictionarySection(hoveredWord, dictMatches));
-    }
-
-    const range = diagnostic?.range || wordRange;
-    if (!range) {
-      return null;
-    }
-    return new vscode.Hover(markdown, range);
-  }
-
-  private getCategoryInfo(category: string): { name: string; emoji: string; color: string } {
-    if (category.includes('맞춤법') || category.includes('SPELLING')) {
-      return { name: '🔴 맞춤법 오류', emoji: '🔴', color: 'red' };
-    } else if (category.includes('띄어쓰기') || category.includes('SPACING')) {
-      return { name: '🟡 띄어쓰기 오류', emoji: '🟡', color: 'yellow' };
-    } else if (category.includes('표준어') || category.includes('STANDARD')) {
-      return { name: '🟣 표준어 의심', emoji: '🟣', color: 'purple' };
-    } else if (category.includes('통계') || category.includes('STATISTICAL')) {
-      return { name: '🔵 통계적 교정', emoji: '🔵', color: 'blue' };
-    }
-    return { name: '⚪ 문법/맞춤법 오류', emoji: '⚪', color: 'gray' };
-  }
-
-  private buildDiffHighlight(
-    original: string,
-    suggestion: string
-  ): { originalHtml: string; suggestionHtml: string; diffBlock: string } {
-    if (!suggestion) {
-      const escaped = this.wrapInCode(this.escapeHtml(original));
-      return { originalHtml: escaped, suggestionHtml: escaped, diffBlock: '' };
-    }
-
-    if (original === suggestion) {
-      const escaped = this.wrapInCode(this.escapeHtml(original));
-      return { originalHtml: escaped, suggestionHtml: escaped, diffBlock: '' };
-    }
-
-    let prefixLen = 0;
-    const maxPrefix = Math.min(original.length, suggestion.length);
-    while (prefixLen < maxPrefix && original[prefixLen] === suggestion[prefixLen]) {
-      prefixLen++;
-    }
-
-    let suffixLen = 0;
-    const maxSuffix = Math.min(original.length, suggestion.length) - prefixLen;
-    while (
-      suffixLen < maxSuffix &&
-      original[original.length - 1 - suffixLen] === suggestion[suggestion.length - 1 - suffixLen]
-    ) {
-      suffixLen++;
-    }
-
-    const originalPrefix = this.escapeHtml(original.slice(0, prefixLen));
-    const originalChange = this.escapeHtml(original.slice(prefixLen, original.length - suffixLen));
-    const originalSuffix =
-      suffixLen > 0 ? this.escapeHtml(original.slice(original.length - suffixLen)) : '';
-
-    const suggestionPrefix = this.escapeHtml(suggestion.slice(0, prefixLen));
-    const suggestionChange = this.escapeHtml(
-      suggestion.slice(prefixLen, suggestion.length - suffixLen)
-    );
-    const suggestionSuffix =
-      suffixLen > 0 ? this.escapeHtml(suggestion.slice(suggestion.length - suffixLen)) : '';
-
-    const originalHtml = this.wrapInCode(
-      `${originalPrefix}${
-        originalChange ? `<span style="background-color:#ffeceb;">${originalChange}</span>` : ''
-      }${originalSuffix}`
-    );
-    const suggestionHtml = this.wrapInCode(
-      `${suggestionPrefix}${
-        suggestionChange ? `<span style="background-color:#e6ffed;">${suggestionChange}</span>` : ''
-      }${suggestionSuffix}`
-    );
-
-    return {
-      originalHtml,
-      suggestionHtml,
-      diffBlock: `- ${original}\n+ ${suggestion}`
-    };
-  }
-
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-  }
-
-  private wrapInCode(content: string): string {
-    return `<code>${content || '&nbsp;'}</code>`;
-  }
-
-  private buildCustomDictionarySection(word: string, matches: DictKey[]): string {
-    const escapedWord = this.wrapInCode(this.escapeHtml(word));
-    const commandLink = (command: string, args: unknown) =>
-      `[실행](command:${command}?${encodeURIComponent(JSON.stringify(args))})`;
-
-    let section = `### 🗂 사용자 사전\n\n`;
-
-    if (matches.length > 0) {
-      section += `${escapedWord} 은(는) 다음 사전에 등록되어 있습니다:\n\n`;
-      section += matches
-        .map((key) => {
-          const meta = DICT_CATEGORY_LABELS[key];
-          const removeArgs = [{ word, dictKey: key }];
-          return `- **${meta.title}** — ${meta.subtitle} ${commandLink(
-            'bkga.removeWordFromCustomDictionary',
-            removeArgs
-          )}`;
-        })
-        .join('\n');
-      section += `\n\n[사전 패널 열기](command:bkga.showCustomDictionary)\n`;
-      return section;
-    }
-
-    section += `${escapedWord} 은(는) 아직 사용자 사전에 없습니다.\n\n`;
-    section += `추가할 사전을 선택하세요:\n\n`;
-    section += (Object.keys(DICT_CATEGORY_LABELS) as DictKey[])
-      .map((key) => {
-        const meta = DICT_CATEGORY_LABELS[key];
-        const addArgs = [{ word, dictKey: key }];
-        return `- **${meta.title}** (${meta.subtitle}) ${commandLink(
-          'bkga.addWordToCustomDictionary',
-          addArgs
-        )}`;
-      })
-      .join('\n');
-    section += `\n\n[사전 패널 열기](command:bkga.showCustomDictionary)\n`;
-    return section;
+    md.appendMarkdown('---\n\n' + links.join(' · '));
+    return new vscode.Hover(md, diag.range);
   }
 }

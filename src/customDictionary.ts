@@ -1,132 +1,39 @@
 import * as vscode from 'vscode';
-import { BareunClient, UpdateCustomDictionaryRequest } from './bareunClient';
-import { DictKey } from './customDictionaryMeta';
+import { BareunError, DictSetPayload, UpdateCustomDictionaryRequest, updateCustomDictionary } from './bareunClient';
+import { configTarget, CustomDictionaryConfig, getCustomDictionaryConfig } from './config';
 import { DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT } from './constants';
-
-interface CustomDictionaryConfig {
-  enabled: boolean;
-  endpoint: string;
-  domainName: string;
-  npSet: string[];
-  cpSet: string[];
-  cpCaretSet: string[];
-  vvSet: string[];
-  vaSet: string[];
-}
+import { validateEndpoint } from './core/endpoint';
+import { Credentials } from './credentials';
+import {
+  DICT_CATEGORY_LABELS,
+  DICT_KEYS,
+  DictKey,
+  DOMAIN_NAME_PATTERN,
+  validateDictWord,
+} from './customDictionaryMeta';
+import { log } from './logger';
 
 export type CustomDictionarySnapshot = Record<DictKey, string[]>;
 
-export class CustomDictionaryService {
-  constructor(private output?: vscode.OutputChannel) {}
+export type SyncResult = 'synced' | 'skipped' | 'failed';
 
-  setOutputChannel(channel: vscode.OutputChannel) {
-    this.output = channel;
+export class CustomDictionaryService implements vscode.Disposable {
+  private readonly emitter = new vscode.EventEmitter<void>();
+  /** Fired after a successful sync: analysis results may change. */
+  readonly onDidSync = this.emitter.event;
+
+  constructor(private readonly credentials: Credentials) {}
+
+  dispose(): void {
+    this.emitter.dispose();
   }
 
-  async addEntry(word: string, dictKey: DictKey): Promise<boolean> {
-    const trimmed = word.trim();
-    if (!trimmed) {
-      vscode.window.showWarningMessage('추가할 단어가 비어 있습니다.');
-      return false;
-    }
-
-    const config = vscode.workspace.getConfiguration('bkga');
-    const key = `customDictionary.${dictKey}`;
-    const entries = config.get<string[]>(key, []);
-    if (entries.includes(trimmed)) {
-      vscode.window.showInformationMessage('이미 사용자 사전에 포함된 단어입니다.');
-      return false;
-    }
-
-    const target = this.getUpdateTarget();
-    await config.update(key, [...entries, trimmed], target);
-    this.output?.appendLine(`[CustomDictionary] Added "${trimmed}" to ${dictKey}`);
-    return true;
-  }
-
-  async removeEntry(word: string, dictKey: DictKey): Promise<boolean> {
-    const trimmed = word.trim();
-    if (!trimmed) {
-      vscode.window.showWarningMessage('삭제할 단어가 비어 있습니다.');
-      return false;
-    }
-
-    const config = vscode.workspace.getConfiguration('bkga');
-    const key = `customDictionary.${dictKey}`;
-    const entries = config.get<string[]>(key, []);
-    if (!entries.includes(trimmed)) {
-      vscode.window.showInformationMessage('사용자 사전에 존재하지 않는 단어입니다.');
-      return false;
-    }
-
-    const updated = entries.filter((entry) => entry !== trimmed);
-    const target = this.getUpdateTarget();
-    await config.update(key, updated, target);
-    this.output?.appendLine(`[CustomDictionary] Removed "${trimmed}" from ${dictKey}`);
-    return true;
-  }
-
-  async sync(options?: { silent?: boolean }): Promise<void> {
-    const cfg = this.getConfig();
-    if (!cfg.enabled) {
-      if (!options?.silent) {
-        vscode.window.showWarningMessage('사용자 사전 기능이 비활성화되어 있습니다. 설정을 확인해주세요.');
-      }
-      return;
-    }
-
-    if (!cfg.endpoint) {
-      vscode.window.showWarningMessage('사용자 사전 API 엔드포인트가 설정되지 않았습니다.');
-      return;
-    }
-
-    if (!cfg.domainName) {
-      vscode.window.showWarningMessage('사용자 사전 도메인 이름을 설정해주세요.');
-      return;
-    }
-
-    const apiKey = vscode.workspace.getConfiguration('bkga').get<string>('bareun.apiKey') || '';
-    if (!apiKey) {
-      vscode.window.showWarningMessage('Bareun API 키가 설정되어야 사용자 사전을 동기화할 수 있습니다.');
-      return;
-    }
-
-    const payload = this.buildPayload(cfg);
-    const success = await BareunClient.updateCustomDictionary(cfg.endpoint, apiKey, payload);
-    if (success) {
-      if (!options?.silent) {
-        vscode.window.showInformationMessage('사용자 사전이 Bareun API와 동기화되었습니다.');
-      }
-    } else {
-      vscode.window.showErrorMessage('사용자 사전 동기화에 실패했습니다. 출력 창을 확인해주세요.');
-    }
-  }
-
-  private getConfig(): CustomDictionaryConfig {
-    const config = vscode.workspace.getConfiguration('bkga');
-    return {
-      enabled: config.get<boolean>('customDictionary.enabled', false),
-      endpoint:
-        config.get<string>('customDictionary.endpoint', '')?.trim() ||
-        DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT,
-      domainName: config.get<string>('customDictionary.domainName', '').trim(),
-      npSet: config.get<string[]>('customDictionary.npSet', []),
-      cpSet: config.get<string[]>('customDictionary.cpSet', []),
-      cpCaretSet: config.get<string[]>('customDictionary.cpCaretSet', []),
-      vvSet: config.get<string[]>('customDictionary.vvSet', []),
-      vaSet: config.get<string[]>('customDictionary.vaSet', []),
-    };
+  isEnabled(): boolean {
+    return getCustomDictionaryConfig().enabled;
   }
 
   getSnapshot(): CustomDictionarySnapshot {
-    const cfg = this.getConfig();
-    return {
-      npSet: cfg.npSet,
-      cpSet: cfg.cpSet,
-      cpCaretSet: cfg.cpCaretSet,
-      vvSet: cfg.vvSet,
-      vaSet: cfg.vaSet,
-    };
+    return getCustomDictionaryConfig().sets;
   }
 
   lookup(word: string): DictKey[] {
@@ -134,66 +41,140 @@ export class CustomDictionaryService {
     if (!trimmed) {
       return [];
     }
-    const snapshot = this.getSnapshot();
-    const matches: DictKey[] = [];
-    (Object.keys(snapshot) as DictKey[]).forEach((key) => {
-      const arr = snapshot[key] || [];
-      if (arr.includes(trimmed)) {
-        matches.push(key);
-      }
+    const sets = this.getSnapshot();
+    return DICT_KEYS.filter((k) => sets[k].includes(trimmed));
+  }
+
+  async addEntry(rawWord: unknown, dictKey: DictKey): Promise<boolean> {
+    const checked = validateDictWord(rawWord);
+    if (!checked.ok) {
+      vscode.window.showWarningMessage(`BKGA: ${checked.reason}`);
+      return false;
+    }
+    const word = checked.word;
+    const key = `customDictionary.${dictKey}`;
+    const entries = getCustomDictionaryConfig().sets[dictKey];
+    if (entries.includes(word)) {
+      vscode.window.showInformationMessage(`'${word}'은(는) 이미 ${DICT_CATEGORY_LABELS[dictKey].title}에 있습니다.`);
+      return false;
+    }
+    await vscode.workspace
+      .getConfiguration('bkga')
+      .update(key, [...entries, word], configTarget('bkga', key));
+    log.info(`Custom dictionary: added an entry to ${dictKey}.`);
+    return true;
+  }
+
+  async removeEntry(rawWord: unknown, dictKey: DictKey): Promise<boolean> {
+    const checked = validateDictWord(rawWord);
+    if (!checked.ok) {
+      vscode.window.showWarningMessage(`BKGA: ${checked.reason}`);
+      return false;
+    }
+    const key = `customDictionary.${dictKey}`;
+    const entries = getCustomDictionaryConfig().sets[dictKey];
+    if (!entries.includes(checked.word)) {
+      return false;
+    }
+    await vscode.workspace
+      .getConfiguration('bkga')
+      .update(key, entries.filter((e) => e !== checked.word), configTarget('bkga', key));
+    log.info(`Custom dictionary: removed an entry from ${dictKey}.`);
+    return true;
+  }
+
+  /** Ask once to turn the dictionary on and name it, so first use is not a dead end. */
+  async ensureReady(): Promise<boolean> {
+    const cfg = getCustomDictionaryConfig();
+    if (cfg.enabled && DOMAIN_NAME_PATTERN.test(cfg.domainName)) {
+      return true;
+    }
+    const domainName = await vscode.window.showInputBox({
+      title: 'BKGA 사용자 사전 만들기',
+      prompt: '바른 서버에서 이 사전을 구분할 이름 (영문, 숫자, -, _). 같은 이름의 사전은 동기화 시 통째로 교체됩니다.',
+      value: cfg.domainName || 'my-dictionary',
+      ignoreFocusOut: true,
+      validateInput: (v) =>
+        DOMAIN_NAME_PATTERN.test(v.trim()) ? undefined : '영문, 숫자, -, _ 만 사용해 1~64자로 입력하세요.',
     });
-    return matches;
+    if (!domainName) {
+      return false;
+    }
+    const config = vscode.workspace.getConfiguration('bkga');
+    await config.update('customDictionary.domainName', domainName.trim(), configTarget('bkga', 'customDictionary.domainName'));
+    await config.update('customDictionary.enabled', true, configTarget('bkga', 'customDictionary.enabled'));
+    return true;
   }
 
-  isEnabled(): boolean {
-    return this.getConfig().enabled;
-  }
+  async sync(options: { silent?: boolean } = {}): Promise<SyncResult> {
+    const cfg = getCustomDictionaryConfig();
+    if (!cfg.enabled) {
+      if (!options.silent) {
+        vscode.window.showWarningMessage('BKGA: 사용자 사전이 꺼져 있습니다 (bkga.customDictionary.enabled).');
+      }
+      return 'skipped';
+    }
+    if (!DOMAIN_NAME_PATTERN.test(cfg.domainName)) {
+      vscode.window.showWarningMessage('BKGA: 사용자 사전 도메인 이름은 영문, 숫자, -, _ 1~64자여야 합니다.');
+      return 'skipped';
+    }
+    const endpoint = validateEndpoint(cfg.endpoint, DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT);
+    if (!endpoint.ok) {
+      vscode.window.showErrorMessage(`BKGA: ${endpoint.reason}`);
+      return 'skipped';
+    }
+    const apiKey = await this.credentials.getApiKey();
+    if (!apiKey) {
+      const action = 'API 키 설정';
+      vscode.window
+        .showWarningMessage('BKGA: 사용자 사전을 동기화하려면 API 키가 필요합니다.', action)
+        .then((c) => c === action && vscode.commands.executeCommand('bkga.setApiKey'));
+      return 'skipped';
+    }
 
-  getDomainName(): string {
-    return this.getConfig().domainName;
+    try {
+      await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Window, title: 'BKGA: 사용자 사전 동기화 중' },
+        () => updateCustomDictionary(endpoint.url, apiKey, buildPayload(cfg))
+      );
+    } catch (err) {
+      const message = err instanceof BareunError || err instanceof Error ? err.message : String(err);
+      log.error(`Custom dictionary sync failed: ${message}`);
+      vscode.window.showErrorMessage(`BKGA: 사용자 사전 동기화 실패: ${message}`);
+      return 'failed';
+    }
+    this.emitter.fire();
+    if (!options.silent) {
+      vscode.window.setStatusBarMessage('$(check) BKGA: 사용자 사전 동기화 완료', 3000);
+    }
+    return 'synced';
   }
+}
 
-  private buildPayload(cfg: CustomDictionaryConfig): UpdateCustomDictionaryRequest {
-    return {
-      domain_name: cfg.domainName,
-      dict: {
-        domain_name: cfg.domainName,
-        np_set: this.buildDictSet(cfg.npSet, 'np_set'),
-        cp_set: this.buildDictSet(cfg.cpSet, 'cp_set'),
-        cp_caret_set: this.buildDictSet(cfg.cpCaretSet, 'cp_caret_set', 'WORD_LIST_COMPOUND'),
-        vv_set: this.buildDictSet(cfg.vvSet, 'vv_set'),
-        va_set: this.buildDictSet(cfg.vaSet, 'va_set'),
-      },
-    };
-  }
-
-  private buildDictSet(
+export function buildPayload(cfg: CustomDictionaryConfig): UpdateCustomDictionaryRequest {
+  const set = (
     entries: string[],
     name: string,
-    type: 'WORD_LIST' | 'WORD_LIST_COMPOUND' = 'WORD_LIST'
-  ) {
-    const cleaned = entries
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0);
-    if (cleaned.length === 0) {
-      return undefined;
+    type: DictSetPayload['type'] = 'WORD_LIST'
+  ): DictSetPayload | undefined => {
+    const items: Record<string, number> = {};
+    for (const entry of entries) {
+      const checked = validateDictWord(entry);
+      if (checked.ok) {
+        items[checked.word] = 1;
+      }
     }
-    const items = cleaned.reduce<Record<string, number>>((acc, entry) => {
-      acc[entry] = 1;
-      return acc;
-    }, {});
-
-    return {
-      items,
-      type,
-      name,
-    };
-  }
-
-  private getUpdateTarget(): vscode.ConfigurationTarget {
-    if (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders.length > 0) {
-      return vscode.ConfigurationTarget.Workspace;
-    }
-    return vscode.ConfigurationTarget.Global;
-  }
+    return Object.keys(items).length ? { items, type, name } : undefined;
+  };
+  return {
+    domain_name: cfg.domainName,
+    dict: {
+      domain_name: cfg.domainName,
+      np_set: set(cfg.sets.npSet, 'np_set'),
+      cp_set: set(cfg.sets.cpSet, 'cp_set'),
+      cp_caret_set: set(cfg.sets.cpCaretSet, 'cp_caret_set', 'WORD_LIST_COMPOUND'),
+      vv_set: set(cfg.sets.vvSet, 'vv_set'),
+      va_set: set(cfg.sets.vaSet, 'va_set'),
+    },
+  };
 }

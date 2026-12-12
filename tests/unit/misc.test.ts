@@ -1,0 +1,60 @@
+import * as assert from 'assert';
+import { shouldIgnoreSnippet } from '../../src/core/filters';
+import { LruCache } from '../../src/core/lru';
+import { applyEdits, nonOverlapping } from '../../src/core/textEdits';
+import { isDictKey, validateDictWord } from '../../src/customDictionaryMeta';
+
+describe('filters', () => {
+  const opts = { ignoreEnglish: true };
+  it('ignores English-only snippets', () => {
+    assert.ok(shouldIgnoreSnippet('Hello world', 'TYPO', opts));
+    assert.ok(!shouldIgnoreSnippet('안되요', 'TYPO', opts));
+  });
+  it('keeps zero-width spacing insertions', () => {
+    assert.ok(!shouldIgnoreSnippet('', 'SPACING', opts));
+  });
+  it('ignores shortcut spacing like Cmd+K', () => {
+    assert.ok(shouldIgnoreSnippet('Cmd+K', 'SPACING', opts));
+  });
+});
+
+describe('text edits', () => {
+  it('applies non-overlapping edits back to front', () => {
+    assert.strictEqual(
+      applyEdits('안되요 됬다', [
+        { start: 0, end: 3, text: '안 돼요' },
+        { start: 4, end: 6, text: '됐다' },
+      ]),
+      '안 돼요 됐다'
+    );
+  });
+  it('drops overlapping edits', () => {
+    assert.strictEqual(nonOverlapping([{ start: 0, end: 5, text: 'a' }, { start: 3, end: 6, text: 'b' }]).length, 1);
+  });
+});
+
+describe('LruCache', () => {
+  it('evicts the least recently used entry', () => {
+    const c = new LruCache<string, number>(2);
+    c.set('a', 1);
+    c.set('b', 2);
+    c.get('a');
+    c.set('c', 3);
+    assert.strictEqual(c.get('b'), undefined);
+    assert.strictEqual(c.get('a'), 1);
+  });
+});
+
+describe('dictionary input validation', () => {
+  it('rejects junk from command links', () => {
+    assert.strictEqual(validateDictWord({}).ok, false);
+    assert.strictEqual(validateDictWord('  ').ok, false);
+    assert.strictEqual(validateDictWord('a\nb').ok, false);
+    assert.strictEqual(validateDictWord('x'.repeat(65)).ok, false);
+    assert.deepStrictEqual(validateDictWord(' 바른 '), { ok: true, word: '바른' });
+  });
+  it('accepts only known dictionary keys', () => {
+    assert.ok(isDictKey('npSet'));
+    assert.ok(!isDictKey('__proto__'));
+  });
+});
