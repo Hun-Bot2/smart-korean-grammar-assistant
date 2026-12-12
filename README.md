@@ -232,7 +232,6 @@ Get started: get an API key at bareun.ai → run **BKGA: API 키 설정** (Set A
 <img src="docs/brand/hun-bot-robot.png" width="64" alt="Hun-Bot 로봇 아이콘" align="left">
 
 **Hun-Bot** · [GitHub @Hun-Bot2](https://github.com/Hun-Bot2)  
-바른AI와 함께 만든 BKGA를 개발하고 관리합니다.
 <br clear="left">
 
 ## 라이선스
