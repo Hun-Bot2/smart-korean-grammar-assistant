@@ -10,6 +10,7 @@ import { CustomDictionaryPanel } from './customDictionaryPanel';
 import { CursorActions } from './cursorActions';
 import { applyDecorations, applyInlineHints, clearDecorations, disposeDecorations } from './decorations';
 import { DiagnosticsManager } from './diagnostics';
+import { ResultStore } from './resultStore';
 import { groupCounts, registerFixFeedback, seconds } from './fixFeedback';
 import { BkgaHoverProvider } from './hoverProvider';
 import { initLogger, log } from './logger';
@@ -28,11 +29,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   setUserAgentVersion(String(context.extension.packageJSON.version ?? 'dev'));
 
   const credentials = new Credentials(context.secrets);
-  const manager = new DiagnosticsManager(credentials);
+  const results = new ResultStore(context.globalStorageUri, () => getConfig().rememberResults);
+  const manager = new DiagnosticsManager(credentials, results);
   const dictionary = new CustomDictionaryService(credentials);
   const status = new StatusBarManager();
   const cursor = new CursorActions(manager);
-  sub(credentials, manager, dictionary, status, { dispose: disposeDecorations }, registerFixFeedback());
+  sub(results, credentials, manager, dictionary, status, { dispose: disposeDecorations }, registerFixFeedback());
 
   // ---- rendering --------------------------------------------------------
 
@@ -93,17 +95,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // Someone typed a key into settings (old habit, or a v1 window): move it now.
         void credentials.migrateFromSettings();
       }
-      if (e.affectsConfiguration('bkga.bareun.endpoint') || e.affectsConfiguration('bkga.customDictionary.enabled') || e.affectsConfiguration('bkga.customDictionary.domainName')) {
-        manager.invalidateCache();
-      }
+      // Endpoint and dictionary name are part of every result's key: no need to drop results.
       // Filters only: re-render from cache, no network.
       for (const editor of vscode.window.visibleTextEditors) {
         manager.refilter(editor.document);
       }
       render();
     }),
-    credentials.onDidChange(() => manager.invalidateCache()),
     dictionary.onDidSync(() => {
+      // Same dictionary name, new words: Bareun's answers may differ now.
       manager.invalidateCache();
       CustomDictionaryPanel.refresh();
     })
@@ -171,6 +171,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   command('bkga.showOutput', () => vscode.commands.executeCommand('workbench.actions.view.problems'));
 
   command('bkga.showLog', () => log.show());
+
+  command('bkga.clearResults', async () => {
+    await results.clear();
+    vscode.window.setStatusBarMessage('$(trash) BKGA: 저장된 검사 결과를 지웠습니다', 3000);
+  });
 
   command('bkga.toggleEnabled', async () => {
     const current = getConfig().enabled;

@@ -145,6 +145,12 @@
           "order": 50,
           "description": "이보다 긴 문서는 검사하지 않습니다 (문자 수)."
         },
+        "bkga.rememberResults": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "검사 결과를 이 컴퓨터의 VS Code 확장 저장소에 보관해, VS Code를 다시 켜도 바뀌지 않은 문단은 다시 보내지 않습니다. 끄면 결과는 VS Code를 끌 때까지만 메모리에 남습니다. 지우려면 \"BKGA: 저장된 검사 결과 지우기\"."
+        },
         "bkga.customDictionary.enabled": {
           "type": "boolean",
           "default": false,
@@ -426,6 +432,11 @@
       {
         "command": "bkga.applySuggestion",
         "title": "제안 적용",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.clearResults",
+        "title": "저장된 검사 결과 지우기",
         "category": "BKGA"
       }
     ],

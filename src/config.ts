@@ -13,6 +13,7 @@ export interface BkgaConfig {
   maxDocumentLength: number;
   highlightCategories: boolean;
   inlineSuggestions: boolean;
+  rememberResults: boolean;
 }
 
 export interface CustomDictionaryConfig {
@@ -41,6 +42,7 @@ export function getConfig(scope?: vscode.Uri): BkgaConfig {
     maxDocumentLength: Math.max(1000, c.get<number>('maxDocumentLength', 200000)),
     highlightCategories: c.get<boolean>('highlightCategories', true),
     inlineSuggestions: c.get<boolean>('inlineSuggestions', true),
+    rememberResults: c.get<boolean>('rememberResults', true),
   };
 }
 

@@ -7,12 +7,12 @@ import { Issue } from './core/bareunResponse';
 import { categoryInfo } from './core/categories';
 import { validateEndpoint } from './core/endpoint';
 import { shouldIgnoreSnippet } from './core/filters';
-import { LruCache } from './core/lru';
 import { findKeyboardSlips } from './core/hanEng';
 import { intersectsAny, Segmentation, segmentMarkdown } from './core/markdown';
 import { Credentials } from './credentials';
 import { DOMAIN_NAME_PATTERN, stripPunctuation } from './customDictionaryMeta';
 import { log } from './logger';
+import { ResultStore } from './resultStore';
 
 export type AnalysisStatus =
   | 'idle'
@@ -44,13 +44,17 @@ export class DiagnosticsManager implements vscode.Disposable {
   private readonly issueByDiagnostic = new WeakMap<vscode.Diagnostic, DocIssue>();
   private readonly states = new Map<string, DocState>();
   private readonly inflight = new Map<string, AbortController>();
-  /** Block text → block-relative issues. Unchanged paragraphs are never re-sent. */
-  private readonly cache = new LruCache<string, Issue[]>(3000);
+  /** Prefix (endpoint, dictionaries) of the last check per document, to record fixed text. */
+  private readonly lastPrefix = new Map<string, string>();
   private readonly emitter = new vscode.EventEmitter<vscode.Uri>();
   private notifiedError: string | undefined;
   readonly onDidChangeState = this.emitter.event;
 
-  constructor(private readonly credentials: Credentials) {}
+  /** Paragraph hash → Bareun's issues. A paragraph is sent once, until its text changes. */
+  constructor(
+    private readonly credentials: Credentials,
+    private readonly cache: ResultStore
+  ) {}
 
   dispose(): void {
     this.inflight.forEach((c) => c.abort());
@@ -99,7 +103,38 @@ export class DiagnosticsManager implements vscode.Disposable {
   }
 
   invalidateCache(): void {
-    this.cache.clear();
+    void this.cache.clear();
+  }
+
+  /**
+   * After 전체 고치기 applied Bareun's own suggestions, the fixed paragraphs are
+   * new text to the cache and would be sent again on the next run. Record them
+   * as checked, with whatever issues were left, so the next run sends only
+   * paragraphs the user actually wrote or changed.
+   */
+  rememberCurrent(doc: vscode.TextDocument): void {
+    const key = doc.uri.toString();
+    const state = this.getState(doc.uri);
+    const prefix = this.lastPrefix.get(key);
+    if (!state || !prefix || state.version !== doc.version) {
+      return;
+    }
+    const text = doc.getText();
+    const remote = state.issues.filter((i) => i.category !== 'KEYBOARD');
+    for (const block of segmentMarkdown(text).blocks) {
+      const hash = ResultStore.key(prefix, text.slice(block.start, block.end));
+      if (this.cache.has(hash)) {
+        continue;
+      }
+      const rel: Issue[] = remote
+        .filter((i) => i.start >= block.start && i.end <= block.end)
+        .map(({ range: _range, ...issue }) => ({
+          ...issue,
+          start: issue.start - block.start,
+          end: issue.end - block.start,
+        }));
+      this.cache.set(hash, rel);
+    }
   }
 
   private setState(uri: vscode.Uri, state: DocState): void {
@@ -211,8 +246,10 @@ export class DiagnosticsManager implements vscode.Disposable {
     const segmentation = segmentMarkdown(text);
     const local = this.localIssues(doc, segmentation);
     const blockTexts = segmentation.blocks.map((b) => text.slice(b.start, b.end));
-    const blockIssues: (Issue[] | undefined)[] = blockTexts.map((t) =>
-      this.cache.get(cachePrefix + t)
+    this.lastPrefix.set(key, cachePrefix);
+    const blockKeys = blockTexts.map((t) => ResultStore.key(cachePrefix, t));
+    const blockIssues: (Issue[] | undefined)[] = await Promise.all(
+      blockKeys.map((k) => this.cache.get(k))
     );
 
     const missing = blockTexts
@@ -229,8 +266,8 @@ export class DiagnosticsManager implements vscode.Disposable {
           signal: controller.signal,
         });
         for (const [missingIndex, issues] of splitBatchIssues(batch, found)) {
-          const { t, i } = missing[missingIndex];
-          this.cache.set(cachePrefix + t, issues);
+          const { i } = missing[missingIndex];
+          this.cache.set(blockKeys[i], issues);
           blockIssues[i] = issues;
         }
       }
