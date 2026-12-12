@@ -1,0 +1,9 @@
+html,body{margin:0;padding:0;background:#0d1117}
+svg{display:block}
+text{font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;fill:#e6edf3}
+.t-title{font-size:22px;font-weight:700}
+.t-h{font-size:16px;font-weight:700}
+.t-b{font-size:14px}
+.t-s{font-size:12.5px;fill:#8b949e}
+.t-code{font-family:"SF Mono",Menlo,monospace;font-size:13px;fill:#8b949e}
+.card{fill:#161b22;stroke:#30363d;stroke-width:1.5}
