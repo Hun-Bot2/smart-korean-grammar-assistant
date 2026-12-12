@@ -2,11 +2,11 @@
   "name": "bareun-korean-grammar-assistant",
   "displayName": "바른AI 한국어 맞춤법 검사기 (BKGA)",
   "publisher": "Hun-Bot",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "engines": {
     "vscode": "^1.85.0"
   },
-  "description": "Markdown 한국어 글의 맞춤법·띄어쓰기·표준어를 바른AI(Bareun AI)로 검사해 단축키 한 번에 전체를 고칩니다. 입력 중에는 전송하지 않고, 한/영 전환 실수(gktpdy → 하세요)도 고칩니다. Korean spell & grammar fixer for Markdown.",
+  "description": "바른AI(Bareun AI) 교정 API로 Markdown 문서의 맞춤법, 띄어쓰기, 표준어를 검사하고 수정합니다.",
   "main": "./out/extension.js",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -57,7 +57,7 @@
   },
   "contributes": {
     "configuration": {
-      "title": "바른AI 한국어 문법 검사기 (BKGA)",
+      "title": "바른AI 한국어 맞춤법 검사기 (BKGA)",
       "properties": {
         "bkga.enabled": {
           "type": "boolean",
@@ -154,7 +154,7 @@
         "bkga.customDictionary.enabled": {
           "type": "boolean",
           "default": false,
-          "description": "Bareun 사용자 사전 연동을 활성화합니다.",
+          "description": "바른AI 사용자 사전 연동을 활성화합니다.",
           "order": 60
         },
         "bkga.customDictionary.endpoint": {
