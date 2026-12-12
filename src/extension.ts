@@ -119,6 +119,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (e.affectsConfiguration('bkga.customDictionary')) {
         CustomDictionaryPanel.refresh();
       }
+      if (e.affectsConfiguration('bkga.bareun.apiKey')) {
+        // Someone typed a key into settings (old habit, or a v1 window): move it now.
+        void credentials.migrateFromSettings();
+      }
       if (e.affectsConfiguration('bkga.bareun.endpoint') || e.affectsConfiguration('bkga.customDictionary.enabled') || e.affectsConfiguration('bkga.customDictionary.domainName')) {
         manager.invalidateCache();
       }

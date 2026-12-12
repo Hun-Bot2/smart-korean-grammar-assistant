@@ -160,4 +160,19 @@ describe('BKGA in a real extension host', () => {
     assert.strictEqual((await requests()).length, before);
     await cfg.update('bareun.endpoint', original, vscode.ConfigurationTarget.Global);
   });
+
+  it('replaces the stored key with one typed into settings later (renewed key)', async () => {
+    const cfg = vscode.workspace.getConfiguration('bkga');
+    await cfg.update('bareun.apiKey', 'it-test-key-0002', vscode.ConfigurationTarget.Global);
+    await waitFor(() =>
+      vscode.workspace.getConfiguration('bkga').inspect<string>('bareun.apiKey')?.globalValue ? undefined : true
+    );
+    const before = (await requests()).length;
+    await editor.edit((e) => e.insert(new vscode.Position(2, 0), '또 '));
+    const reqs = await waitFor(async () => {
+      const all = await requests();
+      return all.length > before ? all : undefined;
+    });
+    assert.strictEqual(reqs[reqs.length - 1].apiKey, 'it-test-key-0002');
+  });
 });

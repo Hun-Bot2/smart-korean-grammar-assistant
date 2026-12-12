@@ -25,7 +25,9 @@ export class Credentials implements vscode.Disposable {
   }
 
   async getApiKey(): Promise<string | undefined> {
-    if (!this.loaded) {
+    // A miss is not cached: right after start-up the keychain can answer late,
+    // and remembering "no key" would leave the session keyless until reload.
+    if (!this.loaded || !this.cache) {
       this.cache = (await this.secrets.get(SECRET_ID))?.trim() || undefined;
       this.loaded = true;
     }
@@ -54,7 +56,10 @@ export class Credentials implements vscode.Disposable {
     const globalKey = inspected?.globalValue?.trim();
 
     if (globalKey) {
-      if (!(await this.getApiKey())) {
+      // A key typed into settings is the user's latest intent (often a renewed
+      // key, or one entered from a window still running v1): it replaces the
+      // stored one instead of being dropped in favour of a stale secret.
+      if ((await this.getApiKey()) !== globalKey) {
         await this.setApiKey(globalKey);
       }
       await config.update(LEGACY_SETTING, undefined, vscode.ConfigurationTarget.Global);
