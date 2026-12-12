@@ -65,9 +65,10 @@ export function disposeDecorations(): void {
  */
 const hintType = vscode.window.createTextEditorDecorationType({
   after: {
-    color: new vscode.ThemeColor('editorCodeLens.foreground'),
+    // Green like the 'after' side of a diff: this is what the text becomes.
+    color: new vscode.ThemeColor('bkga.inlineSuggestion'),
     fontStyle: 'italic',
-    margin: '0 0 0 0.3em',
+    margin: '0 0 0 0.4em',
   },
 });
 

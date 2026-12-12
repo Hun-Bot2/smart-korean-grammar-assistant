@@ -214,6 +214,11 @@ describe('BKGA in a real extension host', () => {
     assert.ok(after.includes('줄1 돼요 또 돼요'), after);
     assert.ok(after.includes('안녕하세요 여러분'), after);
     assert.ok(after.includes('코드비밀 되요'), 'code block untouched');
+    // 바뀐 곳 보기: the diff's left side is the text before the fix.
+    const beforeDoc = await vscode.workspace.openTextDocument(
+      vscode.Uri.from({ scheme: 'bkga-before', path: doc.uri.path, query: doc.uri.toString() })
+    );
+    assert.strictEqual(beforeDoc.getText(), before);
     await vscode.window.showTextDocument(doc);
     await vscode.commands.executeCommand('undo');
     assert.strictEqual(doc.getText(), before);

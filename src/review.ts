@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { categoryInfo } from './core/categories';
 import { nonOverlapping } from './core/textEdits';
 import { DIAGNOSTIC_SOURCE, DiagnosticsManager, DocIssue } from './diagnostics';
+import { applyFixes, seconds } from './fixFeedback';
 
 interface ReviewItem extends vscode.QuickPickItem {
   issue: DocIssue;
@@ -18,6 +19,7 @@ export async function reviewAndApply(
   within?: vscode.Range,
   review = true
 ): Promise<void> {
+  const startedAt = Date.now();
   const doc = editor.document;
   if (!manager.shouldAnalyze(doc)) {
     vscode.window.showWarningMessage('BKGA: 이 문서는 검사 대상이 아닙니다 (Markdown, bkga.includePaths 확인).');
@@ -28,9 +30,10 @@ export async function reviewAndApply(
   // Always check the current text: this command is the moment it is sent.
   // Paragraphs already checked and unchanged come from the cache, not the network.
   state = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: 'BKGA: 바른으로 검사 중…' },
+    { location: vscode.ProgressLocation.Window, title: 'BKGA 검사 중' },
     () => manager.analyze(doc)
   );
+  const checkMs = Date.now() - startedAt;
   if (!state || (state.status !== 'ok' && state.status !== 'noKey')) {
     return;
   }
@@ -52,14 +55,16 @@ export async function reviewAndApply(
 
   if (issues.length === 0) {
     vscode.window.setStatusBarMessage(
-      within ? '$(check) BKGA: 선택 영역에 수정할 문제가 없습니다' : '$(check) BKGA: 수정할 문제가 없습니다',
-      3000
+      `$(check) BKGA: 고칠 곳이 없습니다 · ${seconds(checkMs)}`,
+      4000
     );
     return;
   }
 
   if (!review) {
-    await applyAll(doc, issues, version);
+    if (doc.version === version) {
+      await applyFixes(doc, issues, checkMs);
+    }
     return;
   }
 
@@ -87,46 +92,11 @@ export async function reviewAndApply(
     return;
   }
 
-  const edit = new vscode.WorkspaceEdit();
-  for (const { issue } of picked) {
-    edit.replace(doc.uri, issue.range, issue.suggestions[0]);
-  }
-  if (await vscode.workspace.applyEdit(edit)) {
-    vscode.window.setStatusBarMessage(`$(check) BKGA: ${picked.length}개 수정 (실행 취소: Cmd/Ctrl+Z)`, 4000);
-  }
-}
-
-async function applyAll(
-  doc: vscode.TextDocument,
-  issues: readonly DocIssue[],
-  version: number
-): Promise<void> {
-  if (doc.version !== version) {
-    return;
-  }
-  const edit = new vscode.WorkspaceEdit();
-  for (const issue of issues) {
-    edit.replace(doc.uri, issue.range, issue.suggestions[0]);
-  }
-  if (!(await vscode.workspace.applyEdit(edit))) {
-    return;
-  }
-  const applied = doc.version;
-  const undo = '되돌리기';
-  // Not awaited: the command finishes now; the notice only offers the undo.
-  void vscode.window.showInformationMessage(`BKGA: ${issues.length}개를 고쳤습니다.`, undo).then(async (choice) => {
-    if (choice !== undo) {
-      return;
-    }
-    // Undo only our edit: if the user has typed since, leave it to Cmd/Ctrl+Z.
-    const editor = vscode.window.visibleTextEditors.find((e) => e.document === doc);
-    if (editor && doc.version === applied) {
-      await vscode.window.showTextDocument(doc, editor.viewColumn);
-      await vscode.commands.executeCommand('undo');
-    } else {
-      vscode.window.setStatusBarMessage('BKGA: 그 뒤에 편집한 내용이 있어 Cmd/Ctrl+Z로 되돌려 주세요', 4000);
-    }
-  });
+  await applyFixes(
+    doc,
+    picked.map((p) => p.issue),
+    checkMs
+  );
 }
 
 export interface ApplySuggestionArgs {

@@ -1,5 +1,13 @@
 import * as vscode from 'vscode';
-import { categoryInfo } from './core/categories';
+import { CategoryGroup, categoryInfo } from './core/categories';
+
+const GROUPS: CategoryGroup[] = ['spelling', 'spacing', 'vocabulary', 'other'];
+const GROUP_LABEL: Record<CategoryGroup, string> = {
+  spelling: '맞춤법',
+  spacing: '띄어쓰기',
+  vocabulary: '어휘',
+  other: '기타',
+};
 import { DocState } from './diagnostics';
 
 /** Shows the state of the active document only; hidden for non-Markdown editors. */
@@ -61,23 +69,32 @@ export class StatusBarManager implements vscode.Disposable {
     this.item.show();
   }
 
+  /** Per-category bars in the theme's category colours: proportions at a glance. */
   private breakdown(state: DocState, count: number): vscode.MarkdownString {
-    const md = new vscode.MarkdownString();
+    const md = new vscode.MarkdownString(undefined, true);
+    md.supportHtml = true;
     if (count === 0) {
-      md.appendText('이 문서에서 발견된 문제가 없습니다.');
+      md.appendMarkdown('$(check) 이 문서에는 고칠 곳이 없습니다.');
       return md;
     }
-    const counts = new Map<string, number>();
+    const counts = new Map<CategoryGroup, number>();
     for (const issue of state.issues) {
-      const label = categoryInfo(issue.category).label;
-      counts.set(label, (counts.get(label) ?? 0) + 1);
+      const g = categoryInfo(issue.category).group;
+      counts.set(g, (counts.get(g) ?? 0) + 1);
     }
-    md.appendMarkdown(`**이 문서: ${count}건**\n\n`);
-    for (const [label, n] of [...counts].sort((a, b) => b[1] - a[1])) {
-      md.appendText(`${label}: ${n}`);
-      md.appendMarkdown('  \n');
+    const max = Math.max(...counts.values());
+    md.appendMarkdown(`**고칠 곳 ${count}개**\n\n`);
+    for (const g of GROUPS) {
+      const n = counts.get(g);
+      if (!n) {
+        continue;
+      }
+      const bar = '█'.repeat(Math.max(1, Math.round((n / max) * 12)));
+      md.appendMarkdown(
+        `<span style="color:var(--vscode-bkga-${g});">${bar}</span> ${GROUP_LABEL[g]} ${n}  \n`
+      );
     }
-    md.appendMarkdown('\n클릭하면 전체 고치기 (Cmd/Ctrl+K → G → Shift+F)');
+    md.appendMarkdown('\n$(wand) 클릭하거나 `Cmd/Ctrl+K` → `G` → `Shift+F`로 전체 고치기');
     return md;
   }
 
