@@ -1,0 +1,15 @@
+/* 흰 바탕 + 검정 글자 + 강조색 하나(파랑 = 네트워크를 지나가는 것만). 근거는 README.md 참고 */
+html,body{margin:0;padding:0;background:#ffffff}
+svg{display:block}
+text{font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;fill:#1f2328}
+.t-title{font-size:22px;font-weight:700}
+.t-h{font-size:16px;font-weight:700}
+.t-b{font-size:14px}
+.t-s{font-size:13px;fill:#57606a}
+.t-code{font-family:"SF Mono",Menlo,monospace;font-size:13px;fill:#1f2328}
+.t-accent{fill:#0969da}
+.card{fill:#f6f8fa;stroke:#d0d7de;stroke-width:1.5}
+.card-w{fill:#ffffff;stroke:#d0d7de;stroke-width:1.5}
+.frame{fill:#ffffff;stroke:#1f2328;stroke-width:2}
+.frame-g{fill:#f6f8fa;stroke:#1f2328;stroke-width:2}
+.net{stroke:#0969da;stroke-width:3;fill:none}

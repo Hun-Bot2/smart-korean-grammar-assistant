@@ -25,6 +25,11 @@ export class LruCache<K, V> {
     this.map.clear();
   }
 
+  /** Oldest first, without touching recency. */
+  entries(): [K, V][] {
+    return [...this.map.entries()];
+  }
+
   get size(): number {
     return this.map.size;
   }

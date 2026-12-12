@@ -57,15 +57,27 @@ describe('BKGA in a real extension host', () => {
     assert.ok(!raw.includes('it-test-key-0001'), 'key must be gone from settings.json');
   });
 
-  it('places diagnostics exactly on 되요 after emoji (UTF-32 → UTF-16)', async () => {
-    const diags = await waitFor(() => {
-      const d = bkgaDiagnostics(doc.uri);
-      return d.length > 0 ? d : undefined;
-    });
+  const check = () => vscode.commands.executeCommand('bkga.analyzeDocument');
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flaggedText = () =>
+    bkgaDiagnostics(doc.uri).map((d) => `${d.range.start.line}:${doc.getText(d.range)}`);
+
+  it('sends nothing on open or while typing', async () => {
+    await sleep(1500);
+    assert.strictEqual((await requests()).length, 0, 'sent on open');
+    await editor.edit((e) => e.insert(new vscode.Position(doc.lineCount - 1, 0), ''));
+    await editor.edit((e) => e.insert(new vscode.Position(0, 0), ''));
+    await sleep(1200);
+    assert.strictEqual((await requests()).length, 0, 'sent while typing');
+    assert.strictEqual(bkgaDiagnostics(doc.uri).length, 0);
+  });
+
+  it('checks when asked, placing diagnostics exactly on 되요 after emoji (UTF-32 → UTF-16)', async () => {
+    await check();
+    const diags = bkgaDiagnostics(doc.uri);
     const doeyo = diags.filter((d) => doc.getText(d.range) === '되요');
     assert.strictEqual(doeyo.length, 2, diags.map((d) => d.message).join('\n'));
     for (const d of doeyo) {
-      assert.strictEqual(doc.getText(d.range), '되요');
       assert.strictEqual(d.range.start.line, 2);
       assert.ok(d.message.includes("'되요' → '돼요'"));
     }
@@ -92,8 +104,10 @@ describe('BKGA in a real extension host', () => {
       .flatMap((h) => h.contents)
       .map((c) => (typeof c === 'string' ? c : (c as vscode.MarkdownString).value))
       .join('\n');
-    assert.ok(text.includes('돼요'), text);
-    assert.ok(text.includes('준말'), text);
+    assert.ok(text.includes('insertedBackground);">돼</span>요'), text);
+    assert.ok(text.includes('35'), text); // rule reference (entity-encoded digits stay as-is)
+    assert.ok(!text.includes('준말'), 'help text is already the diagnostic message');
+    assert.ok(text.includes('bkga-removedBackground') && text.includes('bkga-insertedBackground'), text);
     for (const m of text.matchAll(/command:([\w.]+)/g)) {
       assert.ok(m[1].startsWith('bkga.'), m[1]);
     }
@@ -111,6 +125,10 @@ describe('BKGA in a real extension host', () => {
     assert.ok(actions.some((a) => a.title.includes('무시하기')));
     // A verb ending with no POS from Bareun is not a dictionary candidate.
     assert.ok(!actions.some((a) => a.title.includes('사용자 사전')));
+    // 되요 appears twice in prose: one action fixes both copies.
+    const every = actions.find((a) => a.title.includes('같은 오류 2곳 모두 수정'));
+    assert.ok(every?.edit, actions.map((a) => a.title).join(', '));
+    assert.strictEqual(every!.edit!.get(doc.uri).length, 2);
     await vscode.workspace.applyEdit(fix!.edit!);
     assert.ok(doc.getText().includes('😀😀 이거 안돼요 정말 되요.'), doc.getText());
   });
@@ -129,15 +147,22 @@ describe('BKGA in a real extension host', () => {
     assert.deepStrictEqual(add!.command?.arguments, [{ word: '글다듬이', suggestedDictKey: 'cpSet' }]);
   });
 
-  it('re-analyses only the changed paragraph', async () => {
+  it('moves results along with edits without sending anything', async () => {
     const before = (await requests()).length;
-    await waitFor(() => (bkgaDiagnostics(doc.uri).length === 2 ? true : undefined));
-    const after = await requests();
-    const newOnes = after.slice(before);
-    assert.ok(newOnes.length <= 1);
-    for (const r of newOnes) {
-      assert.ok(!r.body.document.content.includes('테스트'), 'unchanged heading was re-sent');
-    }
+    await editor.edit((e) => e.insert(new vscode.Position(2, 0), '새 '));
+    await sleep(800);
+    assert.strictEqual((await requests()).length, before);
+    const d = bkgaDiagnostics(doc.uri).find((x) => x.range.start.line === 2);
+    assert.ok(d, flaggedText().join(', '));
+    assert.strictEqual(doc.getText(d!.range), '되요');
+  });
+
+  it('a new check sends only the changed paragraph', async () => {
+    const before = (await requests()).length;
+    await check();
+    const newOnes = (await requests()).slice(before);
+    assert.strictEqual(newOnes.length, 1);
+    assert.ok(!newOnes[0].body.document.content.includes('테스트'), 'unchanged heading was re-sent');
   });
 
   it('ignores a word via the quick fix command', async () => {
@@ -153,9 +178,127 @@ describe('BKGA in a real extension host', () => {
     const original = cfg.get<string>('bareun.endpoint');
     const before = (await requests()).length;
     await cfg.update('bareun.endpoint', 'http://example.com/x', vscode.ConfigurationTarget.Global);
-    await editor.edit((e) => e.insert(new vscode.Position(2, 0), '새 '));
-    await new Promise((r) => setTimeout(r, 1500));
+    await editor.edit((e) => e.insert(new vscode.Position(2, 0), '또 '));
+    await check();
     assert.strictEqual((await requests()).length, before);
     await cfg.update('bareun.endpoint', original, vscode.ConfigurationTarget.Global);
   });
+
+  it('replaces the stored key with one typed into settings later (renewed key)', async () => {
+    const cfg = vscode.workspace.getConfiguration('bkga');
+    await check(); // send the edit the endpoint test left unsent
+    await cfg.update('bareun.apiKey', 'it-test-key-0002', vscode.ConfigurationTarget.Global);
+    await waitFor(() =>
+      vscode.workspace.getConfiguration('bkga').inspect<string>('bareun.apiKey')?.globalValue ? undefined : true
+    );
+    const before = (await requests()).length;
+    await check();
+    assert.strictEqual((await requests()).length, before, 'a new key alone must not re-send checked text');
+    await editor.edit((e) => e.insert(new vscode.Position(2, 0), '키 '));
+    await check();
+    const reqs = await requests();
+    assert.ok(reqs.length > before);
+    assert.strictEqual(reqs[reqs.length - 1].apiKey, 'it-test-key-0002');
+  });
+
+  it('flags Korean typed in English mode', async () => {
+    const at = doc.lineCount;
+    await editor.edit((e) => e.insert(new vscode.Position(at, 0), '\n안녕gktpdy 여러분'));
+    await check();
+    const slip = bkgaDiagnostics(doc.uri).find((d) => doc.getText(d.range) === 'gktpdy');
+    assert.ok(slip, flaggedText().join(', '));
+    assert.strictEqual(slip!.code, '한/영 전환');
+    assert.ok(slip!.message.includes("'하세요'"), slip!.message);
+    // No Bareun explanation for a local finding: the category explains it instead.
+    assert.ok(slip!.message.includes('한/영 전환 없이'), slip!.message);
+  });
+
+  it('전체 고치기: checks and fixes the whole document in one command and one undo step', async () => {
+    const at = doc.lineCount;
+    await editor.edit((e) => e.insert(new vscode.Position(at, 0), '\n줄1 되요 또 되요'));
+    const before = doc.getText();
+    await vscode.commands.executeCommand('bkga.fixAll');
+    const after = doc.getText();
+    const prose = after.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '');
+    assert.ok(!prose.includes('되요'), after);
+    assert.ok(after.includes('줄1 돼요 또 돼요'), after);
+    assert.ok(after.includes('안녕하세요 여러분'), after);
+    assert.ok(after.includes('코드비밀 되요'), 'code block untouched');
+    // 바뀐 곳 보기: the diff's left side is the text before the fix.
+    const beforeDoc = await vscode.workspace.openTextDocument(
+      vscode.Uri.from({ scheme: 'bkga-before', path: doc.uri.path, query: doc.uri.toString() })
+    );
+    assert.strictEqual(beforeDoc.getText(), before);
+    await vscode.window.showTextDocument(doc);
+    await vscode.commands.executeCommand('undo');
+    assert.strictEqual(doc.getText(), before);
+  });
+
+  it('after 전체 고치기, nothing is re-sent; new typing sends only its own paragraph', async () => {
+    await vscode.commands.executeCommand('bkga.fixAll');
+    const afterFix = (await requests()).length;
+    await check();
+    assert.strictEqual((await requests()).length, afterFix, 'fixed paragraphs were sent again');
+
+    const at = doc.lineCount;
+    await editor.edit((e) => e.insert(new vscode.Position(at, 0), '\n\n새로 쓴 문단 되요'));
+    await check();
+    const sent = (await requests()).slice(afterFix);
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual(sent[0].body.document.content, '새로 쓴 문단 되요');
+  });
+
+  it('remembers results on disk keyed by hash, without the paragraph text', async () => {
+    await sleep(2600); // saves are batched
+    const dir = require('path').join(process.env.BKGA_USER_SETTINGS!, '..', 'globalStorage');
+    const ext = fs.readdirSync(dir).find((n: string) => n.includes('bareun-korean-grammar-assistant'));
+    assert.ok(ext, fs.readdirSync(dir).join(', '));
+    const raw = fs.readFileSync(require('path').join(dir, ext!, 'results-v1.json'), 'utf8');
+    const entries = JSON.parse(raw) as [string, unknown][];
+    assert.ok(entries.length > 0);
+    assert.ok(entries.every(([k]) => /^[0-9a-f]{64}$/.test(k)));
+    assert.ok(!raw.includes('새로 쓴 문단'), 'paragraph text must not be stored');
+  });
+
+  it('sends a long document as small requests at the same time', async () => {
+    const para = (n: number) => `${n}번 느린 문단입니다. ` + '오늘은 글을 고친다. '.repeat(40) + '되요';
+    const long = await vscode.workspace.openTextDocument({
+      language: 'markdown',
+      content: [1, 2, 3, 4, 5, 6].map(para).join('\n\n'),
+    });
+    await vscode.window.showTextDocument(long);
+    const before = (await requests()).length;
+    const t0 = Date.now();
+    await vscode.commands.executeCommand('bkga.analyzeDocument');
+    const took = Date.now() - t0;
+    const sent = (await requests()).slice(before);
+    // ~3k characters: long paragraphs are cut between sentences and spread
+    // over at most 8 requests that all leave at once.
+    assert.ok(sent.length >= 6 && sent.length <= 8, `requests: ${sent.length}`);
+    assert.ok(sent.every((r) => r.body.document.content.length <= 400));
+    const peak = Number(await (await fetch(`http://127.0.0.1:${port}/__peak`)).text());
+    assert.ok(peak >= 6 && peak <= 8, `in flight at once: ${peak}`);
+    assert.ok(took < 2 * 300 + 400, `${took}ms: requests did not all leave together`);
+    assert.strictEqual(bkgaDiagnostics(long.uri).filter((d) => long.getText(d.range) === '되요').length, 6);
+  });
+
+  it('sends the part on screen first when requests have to wait their turn', async () => {
+    const para = (n: number) => `${n}번째 느린 문단. ` + `${n}번 문장을 길게 써 본다. `.repeat(18);
+    const long = await vscode.workspace.openTextDocument({
+      language: 'markdown',
+      content: [...Array(40).keys()].map((n) => para(n + 1)).join('\n\n'),
+    });
+    const shown = await vscode.window.showTextDocument(long);
+    shown.revealRange(new vscode.Range(long.lineCount - 1, 0, long.lineCount - 1, 0), vscode.TextEditorRevealType.AtTop);
+    await sleep(300);
+    const before = (await requests()).length;
+    await vscode.commands.executeCommand('bkga.analyzeDocument');
+    const sent = (await requests()).slice(before);
+    assert.ok(sent.length > 8, `requests: ${sent.length}`);
+    // The first wave (8 at once) is the screen and what is nearest to it.
+    const firstWave = sent.slice(0, 8).map((r) => r.body.document.content).join('\n');
+    assert.ok(firstWave.includes('40번'), 'the paragraph on screen was not in the first wave');
+    assert.ok(!/(^|\n)1번째/.test(firstWave), 'the top of the document went before the screen');
+  });
 });
+

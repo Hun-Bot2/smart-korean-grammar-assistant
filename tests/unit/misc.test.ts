@@ -82,3 +82,52 @@ describe('dictionaryCandidate', () => {
     assert.strictEqual(dictionaryCandidate(undefined, 'POS_NNG'), undefined);
   });
 });
+
+describe('inlineDiff and htmlText', () => {
+  const { inlineDiff } = require('../../src/core/diff');
+  const { htmlText } = require('../../src/core/escape');
+  it('isolates the changed characters', () => {
+    assert.deepStrictEqual(inlineDiff('되요.', '돼요.'), { prefix: '', removed: '되', added: '돼', suffix: '요.' });
+    assert.deepStrictEqual(inlineDiff('배울수', '배울 수'), { prefix: '배울', removed: '', added: ' ', suffix: '수' });
+    assert.deepStrictEqual(inlineDiff('😀되요', '😀돼요'), { prefix: '😀', removed: '되', added: '돼', suffix: '요' });
+  });
+  it('turns markup into inert entities', () => {
+    const out = htmlText('<img onerror=x>[a](command:x) **b**');
+    assert.ok(!/[<>\[\]()*]/.test(out));
+    assert.ok(out.includes('img'));
+    assert.strictEqual(htmlText('되요'), '되요');
+  });
+});
+
+describe('charDiff', () => {
+  const { charDiff } = require('../../src/core/diff');
+  it('marks only inserted spaces and changed letters', () => {
+    assert.deepStrictEqual(charDiff('이건뭐죠와기찮다', '이건 뭐죠와 기잖다'), [
+      { op: 'same', text: '이건' },
+      { op: 'ins', text: ' ' },
+      { op: 'same', text: '뭐죠와' },
+      { op: 'ins', text: ' ' },
+      { op: 'same', text: '기' },
+      { op: 'del', text: '찮' },
+      { op: 'ins', text: '잖' },
+      { op: 'same', text: '다' },
+    ]);
+  });
+});
+
+describe('keybindings', () => {
+  const pkg = require('../../package.json');
+  const keys: string[] = pkg.contributes.keybindings.flatMap((k: any) => [k.key, k.mac].filter(Boolean));
+  it('Cmd/Ctrl+K A fires at once: no binding uses another binding as its prefix', () => {
+    for (const a of keys) {
+      for (const b of keys) {
+        assert.ok(!b.startsWith(`${a} `), `'${b}' would make '${a}' wait for another key`);
+      }
+    }
+  });
+  it('fix all is Cmd/Ctrl+K A and check is Cmd/Ctrl+K G', () => {
+    const by = (cmd: string) => pkg.contributes.keybindings.find((k: any) => k.command === cmd);
+    assert.deepStrictEqual([by('bkga.fixAll').mac, by('bkga.fixAll').key], ['cmd+k a', 'ctrl+k a']);
+    assert.deepStrictEqual([by('bkga.analyzeDocument').mac, by('bkga.analyzeDocument').key], ['cmd+k g', 'ctrl+k g']);
+  });
+});

@@ -104,7 +104,7 @@ async function postJson(
       const retry = Number(res.headers.get('retry-after'));
       const when = Number.isFinite(retry) && retry > 0 ? `${Math.ceil(retry)}초 뒤에` : '잠시 뒤에';
       throw new BareunError(
-        `바른 API 요청 한도를 넘었습니다. ${when} 다시 시도하세요 (요금제 사용량도 확인해 보세요).`,
+        `바른AI API 요청 한도를 넘었습니다. ${when} 다시 시도하세요 (요금제 사용량도 확인해 보세요).`,
         'rateLimit',
         res.status
       );
