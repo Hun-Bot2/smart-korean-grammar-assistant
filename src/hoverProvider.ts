@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { categoryInfo } from './core/categories';
 import { escapeMarkdown, inlineCode } from './core/escape';
 import { CustomDictionaryService } from './customDictionary';
-import { DICT_CATEGORY_LABELS, DICT_KEY_BY_POS } from './customDictionaryMeta';
+import { DICT_CATEGORY_LABELS, dictionaryCandidate, stripPunctuation } from './customDictionaryMeta';
 import { DIAGNOSTIC_SOURCE, DiagnosticsManager } from './diagnostics';
 
 /** The only commands a hover link may run. Document text never becomes a link. */
@@ -78,23 +78,27 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
       md.appendMarkdown('_\n\n');
     }
 
-    const word = (issue.lemma || original).trim();
-    if (word && !/\s/.test(word)) {
-      if (!/\s/.test(original.trim()) && original.trim()) {
-        links.push(commandLink('eye-closed', '무시', 'bkga.ignoreWord', { word: original.trim() }));
-      }
-      const registered = this.dictionary.lookup(word);
+    const ignoreWord = stripPunctuation(original);
+    if (ignoreWord && !/\s/.test(ignoreWord)) {
+      links.push(commandLink('eye-closed', '무시', 'bkga.ignoreWord', { word: ignoreWord }));
+    }
+
+    const candidate = dictionaryCandidate(issue.lemma, issue.pos);
+    if (candidate) {
+      const dictWord = candidate.word;
+      const registered = this.dictionary.lookup(dictWord);
       if (registered.length > 0) {
         md.appendMarkdown(
-          `$(book) ${inlineCode(word)}은(는) ${escapeMarkdown(
+          `$(book) ${inlineCode(dictWord)}은(는) ${escapeMarkdown(
             registered.map((k) => DICT_CATEGORY_LABELS[k].title).join(', ')
-          )}에 등록되어 있습니다.\n\n`
+          )}에 등록되어 있습니다. 사전이 서버에 반영되면 더 이상 지적되지 않습니다.\n\n`
         );
+        links.push(commandLink('book', '사전 보기', 'bkga.showCustomDictionary', {}));
       } else {
         links.push(
           commandLink('book', '사전에 추가', 'bkga.addWordToCustomDictionary', {
-            word,
-            suggestedDictKey: issue.pos ? DICT_KEY_BY_POS[issue.pos] : undefined,
+            word: dictWord,
+            suggestedDictKey: candidate.dictKey,
           })
         );
       }

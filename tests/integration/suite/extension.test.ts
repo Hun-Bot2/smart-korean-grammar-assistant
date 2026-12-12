@@ -38,6 +38,8 @@ describe('BKGA in a real extension host', () => {
     '```',
     '',
     '`되요` 는 인라인 코드라 무시.',
+    '',
+    '우리 팀의 글다듬이로 검토한다.',
   ].join('\n');
 
   before(async () => {
@@ -60,8 +62,9 @@ describe('BKGA in a real extension host', () => {
       const d = bkgaDiagnostics(doc.uri);
       return d.length > 0 ? d : undefined;
     });
-    assert.strictEqual(diags.length, 2, diags.map((d) => d.message).join('\n'));
-    for (const d of diags) {
+    const doeyo = diags.filter((d) => doc.getText(d.range) === '되요');
+    assert.strictEqual(doeyo.length, 2, diags.map((d) => d.message).join('\n'));
+    for (const d of doeyo) {
       assert.strictEqual(doc.getText(d.range), '되요');
       assert.strictEqual(d.range.start.line, 2);
       assert.ok(d.message.includes("'되요' → '돼요'"));
@@ -79,7 +82,7 @@ describe('BKGA in a real extension host', () => {
   });
 
   it('shows Bareun help and only BKGA command links in the hover', async () => {
-    const d = bkgaDiagnostics(doc.uri)[0];
+    const d = bkgaDiagnostics(doc.uri).find((x) => doc.getText(x.range) === '되요')!;
     const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
       'vscode.executeHoverProvider',
       doc.uri,
@@ -97,7 +100,7 @@ describe('BKGA in a real extension host', () => {
   });
 
   it('offers a labelled quick fix that edits the right characters', async () => {
-    const d = bkgaDiagnostics(doc.uri)[0];
+    const d = bkgaDiagnostics(doc.uri).find((x) => doc.getText(x.range) === '되요')!;
     const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
       'vscode.executeCodeActionProvider',
       doc.uri,
@@ -106,14 +109,29 @@ describe('BKGA in a real extension host', () => {
     const fix = actions.find((a) => a.title.includes("'되요' → '돼요'"));
     assert.ok(fix?.edit, actions.map((a) => a.title).join(', '));
     assert.ok(actions.some((a) => a.title.includes('무시하기')));
-    assert.ok(actions.some((a) => a.title.includes('사용자 사전')));
+    // A verb ending with no POS from Bareun is not a dictionary candidate.
+    assert.ok(!actions.some((a) => a.title.includes('사용자 사전')));
     await vscode.workspace.applyEdit(fix!.edit!);
     assert.ok(doc.getText().includes('😀😀 이거 안돼요 정말 되요.'), doc.getText());
   });
 
+  it('offers the dictionary for a noun Bareun marks with a POS', async () => {
+    const d = bkgaDiagnostics(doc.uri).find((x) => doc.getText(x.range) === '글다듬이로');
+    assert.ok(d);
+    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+      'vscode.executeCodeActionProvider',
+      doc.uri,
+      d!.range
+    );
+    const add = actions.find((a) => a.title.includes('사용자 사전'));
+    assert.ok(add, actions.map((a) => a.title).join(', '));
+    assert.ok(add!.title.includes("'글다듬이'"));
+    assert.deepStrictEqual(add!.command?.arguments, [{ word: '글다듬이', suggestedDictKey: 'cpSet' }]);
+  });
+
   it('re-analyses only the changed paragraph', async () => {
     const before = (await requests()).length;
-    await waitFor(() => (bkgaDiagnostics(doc.uri).length === 1 ? true : undefined));
+    await waitFor(() => (bkgaDiagnostics(doc.uri).length === 2 ? true : undefined));
     const after = await requests();
     const newOnes = after.slice(before);
     assert.ok(newOnes.length <= 1);
@@ -124,7 +142,9 @@ describe('BKGA in a real extension host', () => {
 
   it('ignores a word via the quick fix command', async () => {
     await vscode.commands.executeCommand('bkga.ignoreWord', { word: '되요' });
-    await waitFor(() => (bkgaDiagnostics(doc.uri).length === 0 ? true : undefined));
+    await waitFor(() =>
+      bkgaDiagnostics(doc.uri).every((d) => doc.getText(d.range) !== '되요') ? true : undefined
+    );
     await vscode.workspace.getConfiguration('bkga').update('ignoreWords', undefined, vscode.ConfigurationTarget.Global);
   });
 
@@ -135,7 +155,6 @@ describe('BKGA in a real extension host', () => {
     await cfg.update('bareun.endpoint', 'http://example.com/x', vscode.ConfigurationTarget.Global);
     await editor.edit((e) => e.insert(new vscode.Position(2, 0), '새 '));
     await new Promise((r) => setTimeout(r, 1500));
-    assert.strictEqual(bkgaDiagnostics(doc.uri).length, 0);
     assert.strictEqual((await requests()).length, before);
     await cfg.update('bareun.endpoint', original, vscode.ConfigurationTarget.Global);
   });

@@ -58,3 +58,27 @@ describe('dictionary input validation', () => {
     assert.ok(!isDictKey('__proto__'));
   });
 });
+
+describe('stripPunctuation', () => {
+  it('drops surrounding punctuation only', () => {
+    const { stripPunctuation } = require('../../src/customDictionaryMeta');
+    assert.strictEqual(stripPunctuation(' 되요. '), '되요');
+    assert.strictEqual(stripPunctuation('"글다듬이"'), '글다듬이');
+    assert.strictEqual(stripPunctuation('디지털^인문학'), '디지털^인문학');
+    assert.strictEqual(stripPunctuation('...'), '');
+  });
+});
+
+describe('dictionaryCandidate', () => {
+  const { dictionaryCandidate } = require('../../src/customDictionaryMeta');
+  it('offers nouns Bareun tags with a POS', () => {
+    assert.deepStrictEqual(dictionaryCandidate('글다듬이', 'POS_NNG'), { word: '글다듬이', dictKey: 'cpSet' });
+    assert.deepStrictEqual(dictionaryCandidate('바른', 'POS_NNP'), { word: '바른', dictKey: 'npSet' });
+  });
+  it('never offers verb stems or untagged spans', () => {
+    assert.strictEqual(dictionaryCandidate('되', 'POS_VV'), undefined);
+    assert.strictEqual(dictionaryCandidate('되', 'POS_NNG'), undefined);
+    assert.strictEqual(dictionaryCandidate('글다듬이', undefined), undefined);
+    assert.strictEqual(dictionaryCandidate(undefined, 'POS_NNG'), undefined);
+  });
+});

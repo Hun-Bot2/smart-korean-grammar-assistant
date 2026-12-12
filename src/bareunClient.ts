@@ -2,7 +2,7 @@ import { Issue, parseCorrectErrorResponse } from './core/bareunResponse';
 import { REQUEST_TIMEOUT_MS } from './constants';
 import { log } from './logger';
 
-export type BareunErrorKind = 'auth' | 'http' | 'network' | 'timeout' | 'aborted' | 'parse';
+export type BareunErrorKind = 'auth' | 'rateLimit' | 'http' | 'network' | 'timeout' | 'aborted' | 'parse';
 
 export class BareunError extends Error {
   constructor(message: string, readonly kind: BareunErrorKind, readonly status?: number) {
@@ -99,6 +99,15 @@ async function postJson(
 
     if (res.status === 401 || res.status === 403) {
       throw new BareunError('Bareun API 키가 거부되었습니다.', 'auth', res.status);
+    }
+    if (res.status === 429) {
+      const retry = Number(res.headers.get('retry-after'));
+      const when = Number.isFinite(retry) && retry > 0 ? `${Math.ceil(retry)}초 뒤에` : '잠시 뒤에';
+      throw new BareunError(
+        `바른 API 요청 한도를 넘었습니다. ${when} 다시 시도하세요 (요금제 사용량도 확인해 보세요).`,
+        'rateLimit',
+        res.status
+      );
     }
     if (!res.ok) {
       throw new BareunError(`Bareun 서버 오류 (HTTP ${res.status})`, 'http', res.status);

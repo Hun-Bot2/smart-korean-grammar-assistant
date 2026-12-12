@@ -10,7 +10,7 @@ import { shouldIgnoreSnippet } from './core/filters';
 import { LruCache } from './core/lru';
 import { intersectsAny, segmentMarkdown } from './core/markdown';
 import { Credentials } from './credentials';
-import { DOMAIN_NAME_PATTERN } from './customDictionaryMeta';
+import { DOMAIN_NAME_PATTERN, stripPunctuation } from './customDictionaryMeta';
 import { log } from './logger';
 
 export type AnalysisStatus =
@@ -242,11 +242,11 @@ export class DiagnosticsManager implements vscode.Disposable {
 
   private publish(doc: vscode.TextDocument, issues: readonly DocIssue[]): void {
     const config = getConfig(doc.uri);
-    const ignore = new Set(config.ignoreWords.map((w) => w.trim()).filter(Boolean));
+    const ignore = new Set(config.ignoreWords.map(stripPunctuation).filter(Boolean));
     const diagnostics: vscode.Diagnostic[] = [];
 
     for (const issue of issues) {
-      if (ignore.has(issue.original.trim())) {
+      if (ignore.has(stripPunctuation(issue.original))) {
         continue;
       }
       if (
@@ -259,7 +259,7 @@ export class DiagnosticsManager implements vscode.Disposable {
       const info = categoryInfo(issue.category);
       const diag = new vscode.Diagnostic(
         issue.range,
-        diagnosticMessage(issue, info.label),
+        diagnosticMessage(issue),
         severityFor(config.severity, info.group)
       );
       diag.source = DIAGNOSTIC_SOURCE;
@@ -295,9 +295,10 @@ export class DiagnosticsManager implements vscode.Disposable {
   }
 }
 
-export function diagnosticMessage(issue: Issue, label: string): string {
+/** The category label is not repeated here: VS Code shows it next to the message as BKGA(label). */
+export function diagnosticMessage(issue: Issue): string {
   const flat = (s: string) => s.replace(/\s*\r?\n\s*/g, ' ');
-  const head = `[${label}] '${flat(issue.original)}' → '${flat(issue.suggestions[0] ?? '')}'`;
+  const head = `'${flat(issue.original)}' → '${flat(issue.suggestions[0] ?? '')}'`;
   return issue.help?.comment ? `${head}\n${issue.help.comment}` : head;
 }
 
