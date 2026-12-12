@@ -205,6 +205,8 @@ describe('BKGA in a real extension host', () => {
     assert.ok(slip, flaggedText().join(', '));
     assert.strictEqual(slip!.code, '한/영 전환');
     assert.ok(slip!.message.includes("'하세요'"), slip!.message);
+    // No Bareun explanation for a local finding: the category explains it instead.
+    assert.ok(slip!.message.includes('한/영 전환 없이'), slip!.message);
   });
 
   it('전체 고치기: checks and fixes the whole document in one command and one undo step', async () => {

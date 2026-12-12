@@ -76,7 +76,7 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
 
     const info = categoryInfo(issue.category);
     md.appendMarkdown(
-      `<span style="color:${themeVar(GROUP_COLOR_ID[info.group])};">●</span> **${htmlText(info.label)}**\n\n`
+      `<span style="color:${themeVar(GROUP_COLOR_ID[info.group])};">●</span> **${htmlText(info.label)}** <span style="color:var(--vscode-descriptionForeground);">— ${htmlText(info.what)}</span>\n\n`
     );
 
     const original = document.getText(diag.range);

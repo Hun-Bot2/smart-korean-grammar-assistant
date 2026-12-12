@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { CategoryGroup, categoryInfo } from './core/categories';
+import { escapeMarkdown } from './core/escape';
 import { DocIssue } from './diagnostics';
 
 /**
@@ -7,16 +8,74 @@ import { DocIssue } from './diagnostics';
  * reading about it:
  * 1. every changed span lights up green and fades out (where it changed);
  * 2. a one-line summary with the count per category and the time taken
- *    (what and how fast), with 바뀐 곳 보기 (before/after diff) and 되돌리기.
+ *    (what and how fast), with 바뀐 곳 보기 (before/after diff) and 되돌리기;
+ * 3. after the fade, each changed span keeps a quiet dotted green underline and
+ *    a scrollbar mark; hovering it says what it was and why it changed. The
+ *    marks go away on the next check or fix, or on undo.
  */
 
 const SCHEME = 'bkga-before';
 const snapshots = new Map<string, string>();
 
 export function registerFixFeedback(): vscode.Disposable {
-  return vscode.workspace.registerTextDocumentContentProvider(SCHEME, {
-    provideTextDocumentContent: (uri) => snapshots.get(uri.query) ?? '',
+  return vscode.Disposable.from(
+    vscode.workspace.registerTextDocumentContentProvider(SCHEME, {
+      provideTextDocumentContent: (uri) => snapshots.get(uri.query) ?? '',
+    }),
+    // After undo/redo the marks would sit on text that is no longer the fix.
+    vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.reason !== undefined) {
+        clearFixMarks(e.document);
+      }
+    }),
+    vscode.workspace.onDidCloseTextDocument((doc) => clearFixMarks(doc)),
+    { dispose: () => markType?.dispose() }
+  );
+}
+
+// ---- lasting marks on what was fixed ----------------------------------------
+
+let markType: vscode.TextEditorDecorationType | undefined;
+const marked = new Set<string>();
+
+function fixMarkType(): vscode.TextEditorDecorationType {
+  markType ??= vscode.window.createTextEditorDecorationType({
+    dark: { borderColor: 'rgba(63, 185, 80, 0.85)', overviewRulerColor: 'rgba(63, 185, 80, 0.8)' },
+    light: { borderColor: 'rgba(26, 127, 55, 0.85)', overviewRulerColor: 'rgba(26, 127, 55, 0.8)' },
+    borderStyle: 'none none dotted none',
+    borderWidth: '0 0 2px 0',
+    overviewRulerLane: vscode.OverviewRulerLane.Center,
+    rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed,
   });
+  return markType;
+}
+
+/** Remove the "fixed here" marks, for one document or all. */
+export function clearFixMarks(doc?: vscode.TextDocument): void {
+  if (!markType || marked.size === 0) {
+    return;
+  }
+  for (const editor of vscode.window.visibleTextEditors) {
+    if (!doc || editor.document === doc) {
+      editor.setDecorations(markType, []);
+    }
+  }
+  if (doc) {
+    marked.delete(doc.uri.toString());
+  } else {
+    marked.clear();
+  }
+}
+
+/** Hover text on a fixed span: what it was, what kind of mistake, and why. */
+export function fixMarkHover(issue: { original: string; suggestions: string[]; category: string; help?: { comment?: string } }): vscode.MarkdownString {
+  const info = categoryInfo(issue.category);
+  const plain = (s: string) => escapeMarkdown(s.replace(/\s*\r?\n\s*/g, ' '));
+  const md = new vscode.MarkdownString(undefined, true);
+  md.appendMarkdown(`$(check) **BKGA가 고침** · ${escapeMarkdown(info.label)}\n\n`);
+  md.appendMarkdown(`~~${plain(issue.original)}~~ → **${plain(issue.suggestions[0] ?? '')}**\n\n`);
+  md.appendMarkdown(plain(issue.help?.comment || info.what));
+  return md;
 }
 
 // ---- fading highlight ------------------------------------------------------
@@ -114,6 +173,11 @@ export async function applyFixes(
   const editor = vscode.window.visibleTextEditors.find((e) => e.document === doc);
   if (editor) {
     flash(editor, changed);
+    editor.setDecorations(
+      fixMarkType(),
+      changed.map((range, i) => ({ range, hoverMessage: fixMarkHover(sorted[i]) }))
+    );
+    marked.add(doc.uri.toString());
   }
 
   const key = doc.uri.toString();

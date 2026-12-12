@@ -23,22 +23,24 @@ export interface CategoryInfo {
   name: string;
   /** Short Korean label shown to users. */
   label: string;
+  /** One plain sentence saying what is wrong, for people who don't know the rule names. */
+  what: string;
   group: CategoryGroup;
 }
 
 const INFO: Record<string, Omit<CategoryInfo, 'name'>> = {
-  GRAMMER: { label: '맞춤법(어법)', group: 'spelling' },
-  WORD: { label: '맞춤법(단어)', group: 'spelling' },
-  TYPO: { label: '오탈자', group: 'spelling' },
-  SPACING: { label: '띄어쓰기', group: 'spacing' },
-  STANDARD: { label: '표준어', group: 'vocabulary' },
-  FOREIGN_WORD: { label: '외래어 표기', group: 'vocabulary' },
-  CONFUSABLE_WORDS: { label: '혼동 단어', group: 'vocabulary' },
-  SENTENCE: { label: '문장', group: 'other' },
-  CONFIRM: { label: '확인 필요', group: 'other' },
-  UNKNOWN: { label: '기타', group: 'other' },
+  GRAMMER: { label: '맞춤법(어법)', what: '어미나 조사의 형태가 규범과 달라요', group: 'spelling' },
+  WORD: { label: '맞춤법(단어)', what: '단어의 철자가 틀렸어요', group: 'spelling' },
+  TYPO: { label: '오탈자', what: '글자를 잘못 친 것 같아요', group: 'spelling' },
+  SPACING: { label: '띄어쓰기', what: '띄어 쓰거나 붙여 써야 해요', group: 'spacing' },
+  STANDARD: { label: '표준어', what: '표준어가 아닌 말이에요', group: 'vocabulary' },
+  FOREIGN_WORD: { label: '외래어 표기', what: '외래어 표기법과 다르게 썼어요', group: 'vocabulary' },
+  CONFUSABLE_WORDS: { label: '혼동 단어', what: '비슷한 다른 말과 헷갈렸어요', group: 'vocabulary' },
+  SENTENCE: { label: '문장', what: '문장 구성이 어색해요', group: 'other' },
+  CONFIRM: { label: '확인 필요', what: '맞는지 한번 확인해 보세요', group: 'other' },
+  UNKNOWN: { label: '기타', what: '바른이 고칠 곳으로 표시했어요', group: 'other' },
   /** Found locally, not by Bareun: Korean typed in English keyboard mode. */
-  KEYBOARD: { label: '한/영 전환', group: 'spelling' },
+  KEYBOARD: { label: '한/영 전환', what: '한/영 전환 없이 친 한글 같아요', group: 'spelling' },
 };
 
 export const GROUP_COLOR_ID: Record<CategoryGroup, string> = {
