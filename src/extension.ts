@@ -180,6 +180,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   });
 
+  const openWalkthrough = () =>
+    vscode.commands.executeCommand(
+      'workbench.action.openWalkthrough',
+      `${context.extension.id}#bkga.gettingStarted`,
+      false
+    );
+  command('bkga.openWalkthrough', openWalkthrough);
+
   command('bkga.getApiKey', () => vscode.env.openExternal(vscode.Uri.parse(BAREUN_SIGNUP_URL)));
 
   command('bkga.openSettings', () =>
@@ -323,11 +331,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   if (!(await credentials.getApiKey()) && !context.globalState.get('bkga.walkthroughShown')) {
     await context.globalState.update('bkga.walkthroughShown', true);
-    void vscode.commands.executeCommand(
-      'workbench.action.openWalkthrough',
-      `${context.extension.id}#bkga.gettingStarted`,
-      false
-    );
+    void openWalkthrough();
   }
 
   reanalyzeVisible();

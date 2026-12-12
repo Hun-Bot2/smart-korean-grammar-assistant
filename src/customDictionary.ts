@@ -140,7 +140,10 @@ export class CustomDictionaryService implements vscode.Disposable {
     } catch (err) {
       const message = err instanceof BareunError || err instanceof Error ? err.message : String(err);
       log.error(`Custom dictionary sync failed: ${message}`);
-      vscode.window.showErrorMessage(`BKGA: 사용자 사전 동기화 실패: ${message}`);
+      const retry = '다시 시도';
+      void vscode.window
+        .showErrorMessage(`BKGA: 사용자 사전 동기화 실패: ${message}`, retry)
+        .then((choice) => (choice === retry ? this.sync(options) : undefined));
       return 'failed';
     }
     this.emitter.fire();

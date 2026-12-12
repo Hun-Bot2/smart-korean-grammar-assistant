@@ -69,4 +69,28 @@ export function validateDictWord(raw: unknown): { ok: true; word: string } | { o
   return { ok: true, word };
 }
 
+/** '되요.' → '되요': quotes, brackets and sentence punctuation are not part of the word. */
+export function stripPunctuation(text: string): string {
+  return text.trim().replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '');
+}
+
+/**
+ * A flagged span worth offering for the dictionary: Bareun gave its base form
+ * and tagged it as a noun. Spelling mistakes in verbs and adjectives also carry
+ * a lemma ('되요' → '되'), and offering those would only add noise.
+ */
+export function dictionaryCandidate(
+  lemma: string | undefined,
+  pos: string | undefined
+): { word: string; dictKey: DictKey } | undefined {
+  if (!lemma || !pos || !['POS_NNP', 'POS_NNG', 'POS_NNG_CARET'].includes(pos)) {
+    return undefined;
+  }
+  const word = stripPunctuation(lemma);
+  if (word.length < 2 || /\s/.test(word)) {
+    return undefined;
+  }
+  return { word, dictKey: DICT_KEY_BY_POS[pos] };
+}
+
 export const DOMAIN_NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;

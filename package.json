@@ -1,16 +1,16 @@
 {
   "name": "bareun-korean-grammar-assistant",
-  "displayName": "바른 한국어 문법 검사기 & 교정기",
+  "displayName": "바른 한국어 맞춤법 검사기 (BKGA)",
   "publisher": "Hun-Bot",
   "version": "1.1.0",
   "engines": {
     "vscode": "^1.85.0"
   },
-  "description": "바른 NLP 기반의 스마트 한국어 문법 검사기 확장 기능입니다. Markdown 문서의 맞춤법, 띄어쓰기, 표준어, 통계적 교정 진단을 제공합니다.",
+  "description": "Markdown 문서의 맞춤법·띄어쓰기·표준어를 바른(Bareun) AI로 검사하고, 이유와 함께 한 번에 고칩니다. Korean spell & grammar checker for Markdown.",
   "main": "./out/extension.js",
   "icon": "BKGA-Small.png",
   "galleryBanner": {
-    "color": "#1E1E1E",
+    "color": "#1B2B4B",
     "theme": "dark"
   },
   "scripts": {
@@ -257,6 +257,11 @@
         "category": "BKGA"
       },
       {
+        "command": "bkga.openWalkthrough",
+        "title": "시작 안내 열기",
+        "category": "BKGA"
+      },
+      {
         "command": "bkga.analyzeDocument",
         "title": "현재 문서 다시 검사",
         "category": "BKGA",
@@ -477,10 +482,19 @@
   ],
   "keywords": [
     "korean",
+    "한국어",
+    "맞춤법",
+    "띄어쓰기",
+    "문법",
     "grammar",
     "spell-check",
+    "spellcheck",
+    "proofreading",
     "markdown",
-    "bareun"
+    "bareun",
+    "바른",
+    "hangul",
+    "writing"
   ],
   "repository": {
     "type": "git",
@@ -488,5 +502,8 @@
   },
   "bugs": {
     "url": "https://github.com/Hun-Bot2/smart-korean-grammar-assistant/issues"
-  }
+  },
+  "homepage": "https://github.com/Hun-Bot2/smart-korean-grammar-assistant#readme",
+  "qna": "https://github.com/Hun-Bot2/smart-korean-grammar-assistant/issues",
+  "pricing": "Free"
 }

@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { DICT_KEY_BY_POS } from './customDictionaryMeta';
+import { dictionaryCandidate, stripPunctuation } from './customDictionaryMeta';
 import { DIAGNOSTIC_SOURCE, DiagnosticsManager } from './diagnostics';
 
 const MAX_REPLACEMENTS = 3;
@@ -39,7 +39,7 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
         actions.push(fix);
       });
 
-      const word = issue.original.trim();
+      const word = stripPunctuation(issue.original);
       if (word && !/\s/.test(word)) {
         const ignore = new vscode.CodeAction(`'${preview(word)}' 무시하기`, vscode.CodeActionKind.QuickFix);
         ignore.command = { command: 'bkga.ignoreWord', title: '무시', arguments: [{ word }] };
@@ -47,8 +47,9 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
         actions.push(ignore);
       }
 
-      const dictWord = issue.lemma || word;
-      if (dictWord && !/\s/.test(dictWord)) {
+      const candidate = dictionaryCandidate(issue.lemma, issue.pos);
+      if (candidate) {
+        const dictWord = candidate.word;
         const add = new vscode.CodeAction(
           `'${preview(dictWord)}'을(를) 사용자 사전에 추가…`,
           vscode.CodeActionKind.QuickFix
@@ -56,7 +57,7 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
         add.command = {
           command: 'bkga.addWordToCustomDictionary',
           title: '사용자 사전에 추가',
-          arguments: [{ word: dictWord, suggestedDictKey: issue.pos ? DICT_KEY_BY_POS[issue.pos] : undefined }],
+          arguments: [{ word: dictWord, suggestedDictKey: candidate.dictKey }],
         };
         add.diagnostics = [diag];
         actions.push(add);
