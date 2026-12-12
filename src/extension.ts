@@ -11,7 +11,7 @@ import { CursorActions } from './cursorActions';
 import { applyDecorations, applyInlineHints, clearDecorations, disposeDecorations } from './decorations';
 import { DiagnosticsManager } from './diagnostics';
 import { ResultStore } from './resultStore';
-import { groupCounts, registerFixFeedback, seconds } from './fixFeedback';
+import { clearFixMarks, groupCounts, registerFixFeedback, seconds } from './fixFeedback';
 import { BkgaHoverProvider } from './hoverProvider';
 import { initLogger, log } from './logger';
 import { applySuggestion, reviewAndApply } from './review';
@@ -190,6 +190,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.window.showWarningMessage('BKGA: 이 문서는 검사 대상이 아닙니다 (Markdown, bkga.includePaths 확인).');
       return;
     }
+    clearFixMarks(doc);
     const startedAt = Date.now();
     const state = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Window, title: 'BKGA 검사 중' },

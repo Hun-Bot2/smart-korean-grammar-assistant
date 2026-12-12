@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { categoryInfo } from './core/categories';
 import { nonOverlapping } from './core/textEdits';
 import { DIAGNOSTIC_SOURCE, DiagnosticsManager, DocIssue } from './diagnostics';
-import { applyFixes, seconds } from './fixFeedback';
+import { applyFixes, clearFixMarks, seconds } from './fixFeedback';
 
 interface ReviewItem extends vscode.QuickPickItem {
   issue: DocIssue;
@@ -21,6 +21,7 @@ export async function reviewAndApply(
 ): Promise<void> {
   const startedAt = Date.now();
   const doc = editor.document;
+  clearFixMarks(doc);
   if (!manager.shouldAnalyze(doc)) {
     vscode.window.showWarningMessage('BKGA: 이 문서는 검사 대상이 아닙니다 (Markdown, bkga.includePaths 확인).');
     return;

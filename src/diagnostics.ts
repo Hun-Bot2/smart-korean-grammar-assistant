@@ -420,7 +420,8 @@ export class DiagnosticsManager implements vscode.Disposable {
 export function diagnosticMessage(issue: Issue): string {
   const flat = (s: string) => s.replace(/\s*\r?\n\s*/g, ' ');
   const head = `'${flat(issue.original)}' → '${flat(issue.suggestions[0] ?? '')}'`;
-  return issue.help?.comment ? `${head}\n${issue.help.comment}` : head;
+  // Bareun's own explanation when it gives one, otherwise what the category means.
+  return `${head}\n${issue.help?.comment || categoryInfo(issue.category).what}`;
 }
 
 function severityFor(

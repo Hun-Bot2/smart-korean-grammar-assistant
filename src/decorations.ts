@@ -91,7 +91,7 @@ export function applyInlineHints(
     const shown = suggestion.length > 30 ? `${suggestion.slice(0, 30)}…` : suggestion;
     hints.push({
       range: new vscode.Range(issue.range.end, issue.range.end),
-      renderOptions: { after: { contentText: `→ ${shown.replace(/\s/g, ' ')}` } },
+      renderOptions: { after: { contentText: `→ ${shown.replace(/\s/g, ' ')}  · ${categoryInfo(issue.category).label}` } },
     });
   }
   editor.setDecorations(hintType, hints);
