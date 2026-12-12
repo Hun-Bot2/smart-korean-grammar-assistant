@@ -1,91 +1,134 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="_style.css"></head><body>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img"
-  aria-label="Cmd+K A를 누르면 문서를 문단으로 나누고, 저장된 결과와 비교해 새로 쓴 문단만 바른AI로 보낸 뒤, 받은 결과로 고치고 저장한다">
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="_style.css">
+<style>
+.ic{fill:none;stroke:#1f2328;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ac{fill:#0969da;stroke:none}
+.acs{fill:none;stroke:#0969da;stroke-width:4;stroke-linecap:round}
+.lb{fill:#1f2328}
+.lbt{font-size:15px;font-weight:700;fill:#ffffff}
+.sub{font-size:13px;fill:#57606a}
+.num{fill:#1f2328}
+.numt{font-size:14px;font-weight:700;fill:#ffffff}
+.ar{stroke:#1f2328;stroke-width:2;fill:none}
+</style></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img"
+  aria-label="단축키를 누르면 BKGA가 문서를 문단으로 나누고 저장된 결과와 비교한 뒤, 바뀐 문단만 바른AI로 보내고, 받은 수정안으로 고치거나 밑줄을 긋고 결과를 저장한다. 이미 검사한 문단과 코드는 보내지 않는다.">
   <defs>
-    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+    <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2328"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
   </defs>
-  <rect width="1200" height="660" fill="#ffffff"/>
-  <text x="40" y="50" class="t-title">⌘K A(전체 고치기)나 ⌘K G(검사만)를 누르면</text>
-  <text x="40" y="76" class="t-s">입력하는 동안에는 아무것도 보내지 않습니다. 파란 선만 바른AI 서버로 나갑니다.</text>
+  <rect width="1200" height="620" fill="#fff"/>
 
-  <!-- step headers -->
-  <text x="40" y="128" class="t-h">1  문단으로 나눕니다</text>
-  <text x="470" y="128" class="t-h">2  저장된 결과와 비교합니다</text>
-  <text x="820" y="128" class="t-h">3  바뀐 문단만 보냅니다</text>
-  <line x1="40" y1="140" x2="1160" y2="140" stroke="#d0d7de"/>
+  <text x="40" y="58" class="t-title">단축키를 누르면</text>
+  <text x="40" y="84" class="t-s">입력하는 동안에는 아무것도 보내지 않습니다</text>
 
-  <!-- document -->
-  <rect x="40" y="160" width="390" height="290" rx="8" class="frame"/>
-  <text x="56" y="182" class="t-s">notes.md</text>
-
-  <rect x="56" y="194" width="358" height="56" rx="6" class="card"/>
-  <text x="70" y="218" class="t-b">오늘은 며칠 동안 써 본 방법을 정리한다.</text>
-  <text x="70" y="239" class="t-s">어제 검사한 뒤 그대로인 문단</text>
-
-  <rect x="56" y="260" width="358" height="56" rx="6" fill="#ffffff" stroke="#8c959f" stroke-dasharray="5 4"/>
-  <text x="70" y="284" class="t-code">```bash  npm install  ```</text>
-  <text x="70" y="305" class="t-s">코드 블록</text>
-
-  <rect x="56" y="326" width="358" height="56" rx="6" class="card"/>
-  <text x="70" y="350" class="t-b">설치가 안 되면 문의하세요.</text>
-  <text x="70" y="371" class="t-s">지난번 전체 고치기로 고친 문단</text>
-
-  <rect x="56" y="392" width="358" height="48" rx="6" fill="#ffffff" stroke="#0969da" stroke-width="2.5"/>
-  <text x="70" y="414" class="t-b" style="font-weight:700">내일 다시 시도하면 되요.</text>
-  <text x="70" y="432" class="t-s">방금 새로 쓴 문단</text>
-
-  <!-- compare rows -->
-  <g stroke="#8c959f" stroke-width="1.5">
-    <line x1="414" y1="222" x2="470" y2="222"/>
-    <line x1="414" y1="288" x2="470" y2="288"/>
-    <line x1="414" y1="354" x2="470" y2="354"/>
+  <!-- server -->
+  <rect x="500" y="30" width="400" height="150" rx="4" fill="#fff" stroke="#0969da" stroke-width="2"/>
+  <rect x="500" y="30" width="44" height="44" fill="#0969da"/>
+  <g transform="translate(507,40)"><path d="M8,22 a7,7 0 0 1 2,-13 a9,9 0 0 1 17,1 a6,6 0 0 1 3,12 z" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g>
+  <text x="558" y="58" class="t-h">바른AI 서버</text>
+  <text x="660" y="58" class="t-s">api.bareun.ai</text>
+  <!-- server icon: checker -->
+  <g transform="translate(560,88)">
+    <rect x="0" y="0" width="60" height="70" rx="5" class="ic"/>
+    <line x1="12" y1="18" x2="48" y2="18" class="ic"/>
+    <line x1="12" y1="34" x2="40" y2="34" class="ic"/>
+    <line x1="12" y1="50" x2="30" y2="50" class="ic"/>
+    <circle cx="54" cy="58" r="14" class="ac"/>
+    <path d="M47,58 l5,5 l9,-10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="482" y="218" class="t-b">저장된 결과와 같음</text>
-  <text x="482" y="238" class="t-s">→ 저장된 결과를 씀, 안 보냄</text>
-  <text x="482" y="284" class="t-b">글이 아님</text>
-  <text x="482" y="304" class="t-s">→ 검사하지 않음, 안 보냄</text>
-  <text x="482" y="350" class="t-b">고친 결과를 저장해 둠</text>
-  <text x="482" y="370" class="t-s">→ 저장된 결과를 씀, 안 보냄</text>
+  <text x="648" y="118" class="t-b" style="font-weight:700">맞춤법 · 띄어쓰기 검사</text>
+  <text x="648" y="142" class="t-s">수정안, 이유, 근거 규정을 돌려줌</text>
 
-  <path d="M414,416 L470,416" stroke="#0969da" stroke-width="3" fill="none"/>
-  <text x="482" y="412" class="t-b t-accent" style="font-weight:700">저장된 결과 없음</text>
-  <text x="482" y="432" class="t-s t-accent">→ 이 문단만 보냄</text>
+  <!-- local boundary -->
+  <rect x="40" y="250" width="1120" height="350" rx="4" fill="#fff" stroke="#1f2328" stroke-width="2"/>
+  <rect x="40" y="250" width="44" height="44" fill="#1f2328"/>
+  <g transform="translate(50,261)"><rect x="0" y="0" width="24" height="16" rx="2" fill="none" stroke="#fff" stroke-width="2.5"/><line x1="6" y1="22" x2="18" y2="22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
+  <text x="98" y="278" class="t-h">내 컴퓨터</text>
+  <text x="180" y="278" class="t-s">VS Code · BKGA</text>
 
-  <!-- send -->
-  <path d="M640,416 L812,416" class="net" marker-end="url(#ab)"/>
+  <!-- 1 keyboard -->
+  <g transform="translate(80,320)">
+    <rect x="0" y="10" width="100" height="62" rx="8" class="ic"/>
+    <rect x="14" y="24" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
+    <rect x="36" y="24" width="14" height="12" rx="2" class="ac"/>
+    <rect x="58" y="24" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
+    <rect x="80" y="24" width="8" height="12" rx="2" class="ic" style="stroke-width:3"/>
+    <rect x="14" y="42" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
+    <rect x="36" y="42" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
+    <rect x="58" y="42" width="30" height="12" rx="2" class="ac"/>
+    <line x1="26" y1="62" x2="74" y2="62" class="ic" style="stroke-width:3"/>
+  </g>
+  <!-- 2 split document -->
+  <g transform="translate(300,312)">
+    <path d="M10,0 H62 L80,18 V86 H10 Z" class="ic"/>
+    <path d="M62,0 V18 H80" class="ic"/>
+    <line x1="22" y1="28" x2="64" y2="28" class="ic"/>
+    <line x1="22" y1="40" x2="54" y2="40" class="ic"/>
+    <line x1="0" y1="52" x2="90" y2="52" class="acs" stroke-dasharray="6 6"/>
+    <line x1="22" y1="64" x2="68" y2="64" class="ic"/>
+    <line x1="22" y1="76" x2="50" y2="76" class="ic"/>
+  </g>
+  <!-- 3 compare -->
+  <g transform="translate(512,314)">
+    <ellipse cx="40" cy="12" rx="34" ry="11" class="ic"/>
+    <path d="M6,12 V70 a34,11 0 0 0 68,0 V12" class="ic"/>
+    <path d="M6,40 a34,11 0 0 0 68,0" class="ic"/>
+    <circle cx="76" cy="70" r="16" class="ac"/>
+    <text x="76" y="76" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#fff">=</text>
+  </g>
+  <!-- 4 edit -->
+  <g transform="translate(800,312)">
+    <path d="M0,0 H58 L76,18 V86 H0 Z" class="ic"/>
+    <line x1="12" y1="30" x2="52" y2="30" class="ic"/>
+    <line x1="12" y1="46" x2="44" y2="46" class="acs"/>
+    <line x1="12" y1="62" x2="36" y2="62" class="ic"/>
+    <path d="M58,80 L92,46 L102,56 L68,90 L56,92 Z" fill="#fff" class="ic"/>
+  </g>
+  <!-- 5 save -->
+  <g transform="translate(1010,314)">
+    <ellipse cx="40" cy="12" rx="34" ry="11" class="ic"/>
+    <path d="M6,12 V70 a34,11 0 0 0 68,0 V12" class="ic"/>
+    <path d="M6,40 a34,11 0 0 0 68,0" class="ic"/>
+    <circle cx="76" cy="70" r="16" class="ac"/>
+    <path d="M76,61 V77 M69,71 l7,7 l7,-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 
-  <rect x="820" y="160" width="340" height="290" rx="8" class="frame-g"/>
-  <text x="840" y="190" class="t-h">바른AI API</text>
-  <text x="840" y="210" class="t-s">api.bareun.ai</text>
-  <text x="840" y="252" class="t-s">받은 것</text>
-  <text x="840" y="276" class="t-b">"내일 다시 시도하면 되요."</text>
-  <text x="840" y="318" class="t-s">돌려준 것</text>
-  <text x="840" y="342" class="t-b">되요 → <tspan style="font-weight:700">돼요</tspan></text>
-  <text x="840" y="364" class="t-s">이유: '되어'가 줄면 '돼'</text>
-  <text x="840" y="384" class="t-s">근거: 한글 맞춤법 제35항</text>
+  <!-- labels -->
+  <g>
+    <rect x="55" y="430" width="150" height="44" class="lb"/><text x="130" y="458" text-anchor="middle" class="lbt">⌘K A · ⌘K G</text>
+    <text x="130" y="498" text-anchor="middle" class="sub">누를 때만 시작</text>
+    <rect x="270" y="430" width="150" height="44" class="lb"/><text x="345" y="458" text-anchor="middle" class="lbt">문단으로 나눔</text>
+    <text x="345" y="498" text-anchor="middle" class="sub">코드·링크 주소는 뺌</text>
+    <rect x="477" y="430" width="160" height="44" class="lb"/><text x="557" y="458" text-anchor="middle" class="lbt">저장된 결과와 비교</text>
+    <text x="557" y="498" text-anchor="middle" class="sub">문단 해시(SHA-256)</text>
+    <rect x="770" y="430" width="160" height="44" class="lb"/><text x="850" y="458" text-anchor="middle" class="lbt">고치거나 밑줄</text>
+    <text x="850" y="498" text-anchor="middle" class="sub">A는 고침, G는 밑줄만</text>
+    <rect x="975" y="430" width="150" height="44" class="lb"/><text x="1050" y="458" text-anchor="middle" class="lbt">결과 저장</text>
+    <text x="1050" y="498" text-anchor="middle" class="sub">다음엔 이 문단도 안 보냄</text>
+  </g>
 
-  <!-- back -->
-  <path d="M990,450 L990,498" class="net" marker-end="url(#ab)"/>
+  <!-- local arrows -->
+  <line x1="205" y1="452" x2="266" y2="452" class="ar" marker-end="url(#k)"/>
+  <line x1="420" y1="452" x2="473" y2="452" class="ar" marker-end="url(#k)"/>
+  <line x1="930" y1="452" x2="971" y2="452" class="ar" marker-end="url(#k)"/>
 
-  <text x="40" y="500" class="t-h">4  받은 결과로 고치고, 저장합니다</text>
-  <line x1="40" y1="512" x2="1160" y2="512" stroke="#d0d7de"/>
+  <!-- network -->
+  <path d="M557,305 V186" stroke="#0969da" stroke-width="3" fill="none" marker-end="url(#b)"/>
+  <path d="M850,186 V302" stroke="#0969da" stroke-width="3" fill="none" marker-end="url(#b)"/>
+  <text x="571" y="232" class="t-b t-accent" style="font-weight:700">바뀐 문단만</text>
+  <text x="836" y="232" class="t-b t-accent" text-anchor="end" style="font-weight:700">수정안 · 근거</text>
 
-  <rect x="40" y="530" width="360" height="96" rx="8" class="frame"/>
-  <rect x="58" y="548" width="74" height="26" rx="5" fill="#1f2328"/>
-  <text x="95" y="566" class="t-code" text-anchor="middle" style="fill:#fff">⌘K A</text>
-  <text x="144" y="566" class="t-b" style="font-weight:700">문서에서 바로 고침</text>
-  <text x="58" y="600" class="t-b">되요 → 돼요, 고친 자리에 초록 점선</text>
-  <text x="58" y="618" class="t-s">Cmd+Z 한 번이면 전부 원래대로</text>
+  <!-- bypass -->
+  <path d="M557,510 V560 H850 V514" stroke="#8c959f" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#g)"/>
+  <text x="703" y="586" text-anchor="middle" class="sub">이미 검사한 문단 · 코드: 보내지 않고 저장된 결과를 씀</text>
 
-  <rect x="420" y="530" width="360" height="96" rx="8" class="card"/>
-  <rect x="438" y="548" width="74" height="26" rx="5" class="card-w"/>
-  <text x="475" y="566" class="t-code" text-anchor="middle">⌘K G</text>
-  <text x="524" y="566" class="t-b" style="font-weight:700">밑줄만 표시</text>
-  <text x="438" y="600" class="t-b">고치지 않고 틀린 곳만 보여 줌</text>
-  <text x="438" y="618" class="t-s">마우스를 올리면 이유와 근거</text>
-
-  <rect x="800" y="530" width="360" height="96" rx="8" class="card"/>
-  <text x="818" y="566" class="t-b" style="font-weight:700">결과를 이 컴퓨터에 저장</text>
-  <text x="818" y="600" class="t-b">다음 검사 때 이 문단도 안 보냄</text>
-  <text x="818" y="618" class="t-s">VS Code를 다시 켜도 유지</text>
+  <!-- numbers -->
+  <g>
+    <circle cx="236" cy="420" r="14" class="num"/><text x="236" y="425" text-anchor="middle" class="numt">1</text>
+    <circle cx="447" cy="420" r="14" class="num"/><text x="447" y="425" text-anchor="middle" class="numt">2</text>
+    <circle cx="533" cy="232" r="14" class="num"/><text x="533" y="237" text-anchor="middle" class="numt">3</text>
+    <circle cx="874" cy="232" r="14" class="num"/><text x="874" y="237" text-anchor="middle" class="numt">4</text>
+    <circle cx="951" cy="420" r="14" class="num"/><text x="951" y="425" text-anchor="middle" class="numt">5</text>
+  </g>
 </svg></body></html>
