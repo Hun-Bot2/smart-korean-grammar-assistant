@@ -1,134 +1,129 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="_style.css">
 <style>
-.ic{fill:none;stroke:#1f2328;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-.ac{fill:#0969da;stroke:none}
-.acs{fill:none;stroke:#0969da;stroke-width:4;stroke-linecap:round}
+.ic{fill:none;stroke:#1f2328;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.ic2{fill:none;stroke:#1f2328;stroke-width:2.5;stroke-linejoin:round}
+.ac{fill:#0969da}
+.acs{fill:none;stroke:#0969da;stroke-width:3.5;stroke-linecap:round}
 .lb{fill:#1f2328}
-.lbt{font-size:15px;font-weight:700;fill:#ffffff}
-.sub{font-size:13px;fill:#57606a}
-.num{fill:#1f2328}
-.numt{font-size:14px;font-weight:700;fill:#ffffff}
-.ar{stroke:#1f2328;stroke-width:2;fill:none}
+.lbt{font-size:14px;font-weight:700;fill:#fff}
+.sub{font-size:12px;fill:#57606a}
+.numt{font-size:12px;font-weight:700;fill:#fff}
+.hd{font-size:15px;font-weight:700}
+.ttl{font-size:20px;font-weight:700}
 </style></head><body>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img"
+<!-- grid: column centres 120 300 480 700 880 · icon row y=250 · label row y=320..356 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470" role="img"
   aria-label="단축키를 누르면 BKGA가 문서를 문단으로 나누고 저장된 결과와 비교한 뒤, 바뀐 문단만 바른AI로 보내고, 받은 수정안으로 고치거나 밑줄을 긋고 결과를 저장한다. 이미 검사한 문단과 코드는 보내지 않는다.">
   <defs>
-    <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2328"/></marker>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
-    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2328"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
   </defs>
-  <rect width="1200" height="620" fill="#fff"/>
+  <rect width="1000" height="470" fill="#fff"/>
 
-  <text x="40" y="58" class="t-title">단축키를 누르면</text>
-  <text x="40" y="84" class="t-s">입력하는 동안에는 아무것도 보내지 않습니다</text>
+  <text x="30" y="44" class="ttl">단축키를 누르면</text>
+  <text x="30" y="68" class="t-s">입력하는 동안에는 아무것도 보내지 않습니다</text>
 
-  <!-- server -->
-  <rect x="500" y="30" width="400" height="150" rx="4" fill="#fff" stroke="#0969da" stroke-width="2"/>
-  <rect x="500" y="30" width="44" height="44" fill="#0969da"/>
-  <g transform="translate(507,40)"><path d="M8,22 a7,7 0 0 1 2,-13 a9,9 0 0 1 17,1 a6,6 0 0 1 3,12 z" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g>
-  <text x="558" y="58" class="t-h">바른AI 서버</text>
-  <text x="660" y="58" class="t-s">api.bareun.ai</text>
-  <!-- server icon: checker -->
-  <g transform="translate(560,88)">
-    <rect x="0" y="0" width="60" height="70" rx="5" class="ic"/>
-    <line x1="12" y1="18" x2="48" y2="18" class="ic"/>
-    <line x1="12" y1="34" x2="40" y2="34" class="ic"/>
-    <line x1="12" y1="50" x2="30" y2="50" class="ic"/>
-    <circle cx="54" cy="58" r="14" class="ac"/>
-    <path d="M47,58 l5,5 l9,-10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- server: spans columns 3-4 (480, 700), centre 590 -->
+  <rect x="400" y="16" width="380" height="104" fill="#fff" stroke="#0969da" stroke-width="2"/>
+  <rect x="400" y="16" width="34" height="34" fill="#0969da"/>
+  <path d="M410,40 a5.5,5.5 0 0 1 1.5,-10 a7,7 0 0 1 13,1 a4.5,4.5 0 0 1 2,9 z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <text x="446" y="38" class="hd">바른AI 서버</text>
+  <text x="532" y="38" class="t-s">api.bareun.ai</text>
+  <g transform="translate(530,82)">
+    <path d="M-16,-22 H16 V22 H-16 Z" class="ic2"/>
+    <line x1="-9" y1="-11" x2="9" y2="-11" class="ic2"/>
+    <line x1="-9" y1="-1" x2="5" y2="-1" class="ic2"/>
+    <line x1="-9" y1="9" x2="1" y2="9" class="ic2"/>
+    <circle cx="15" cy="17" r="9" class="ac"/>
+    <path d="M10.5,17 l3,3 l6,-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="648" y="118" class="t-b" style="font-weight:700">맞춤법 · 띄어쓰기 검사</text>
-  <text x="648" y="142" class="t-s">수정안, 이유, 근거 규정을 돌려줌</text>
+  <text x="562" y="78" class="t-b" style="font-weight:700">맞춤법 · 띄어쓰기 검사</text>
+  <text x="562" y="98" class="sub">수정안, 이유, 근거 규정을 돌려줌</text>
 
-  <!-- local boundary -->
-  <rect x="40" y="250" width="1120" height="350" rx="4" fill="#fff" stroke="#1f2328" stroke-width="2"/>
-  <rect x="40" y="250" width="44" height="44" fill="#1f2328"/>
-  <g transform="translate(50,261)"><rect x="0" y="0" width="24" height="16" rx="2" fill="none" stroke="#fff" stroke-width="2.5"/><line x1="6" y1="22" x2="18" y2="22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
-  <text x="98" y="278" class="t-h">내 컴퓨터</text>
-  <text x="180" y="278" class="t-s">VS Code · BKGA</text>
+  <!-- local -->
+  <rect x="30" y="170" width="940" height="285" fill="#fff" stroke="#1f2328" stroke-width="2"/>
+  <rect x="30" y="170" width="34" height="34" fill="#1f2328"/>
+  <rect x="38" y="179" width="18" height="12" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/>
+  <line x1="42" y1="196" x2="52" y2="196" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  <text x="76" y="192" class="hd">내 컴퓨터</text>
+  <text x="148" y="192" class="t-s">VS Code · BKGA</text>
 
-  <!-- 1 keyboard -->
-  <g transform="translate(80,320)">
-    <rect x="0" y="10" width="100" height="62" rx="8" class="ic"/>
-    <rect x="14" y="24" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
-    <rect x="36" y="24" width="14" height="12" rx="2" class="ac"/>
-    <rect x="58" y="24" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
-    <rect x="80" y="24" width="8" height="12" rx="2" class="ic" style="stroke-width:3"/>
-    <rect x="14" y="42" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
-    <rect x="36" y="42" width="14" height="12" rx="2" class="ic" style="stroke-width:3"/>
-    <rect x="58" y="42" width="30" height="12" rx="2" class="ac"/>
-    <line x1="26" y1="62" x2="74" y2="62" class="ic" style="stroke-width:3"/>
+  <!-- icons, each centred on (column, 250) -->
+  <g transform="translate(120,250)">
+    <rect x="-36" y="-22" width="72" height="44" rx="6" class="ic"/>
+    <rect x="-24" y="-12" width="10" height="8" rx="1.5" class="ic2"/>
+    <rect x="-10" y="-12" width="10" height="8" rx="1.5" class="ic2"/>
+    <rect x="4" y="-12" width="10" height="8" class="ac"/>
+    <rect x="18" y="-12" width="6" height="8" rx="1.5" class="ic2"/>
+    <rect x="-24" y="1" width="10" height="8" rx="1.5" class="ic2"/>
+    <rect x="-10" y="1" width="10" height="8" class="ac"/>
+    <rect x="4" y="1" width="10" height="8" rx="1.5" class="ic2"/>
+    <rect x="18" y="1" width="6" height="8" rx="1.5" class="ic2"/>
+    <line x1="-14" y1="15" x2="14" y2="15" class="ic2"/>
   </g>
-  <!-- 2 split document -->
-  <g transform="translate(300,312)">
-    <path d="M10,0 H62 L80,18 V86 H10 Z" class="ic"/>
-    <path d="M62,0 V18 H80" class="ic"/>
-    <line x1="22" y1="28" x2="64" y2="28" class="ic"/>
-    <line x1="22" y1="40" x2="54" y2="40" class="ic"/>
-    <line x1="0" y1="52" x2="90" y2="52" class="acs" stroke-dasharray="6 6"/>
-    <line x1="22" y1="64" x2="68" y2="64" class="ic"/>
-    <line x1="22" y1="76" x2="50" y2="76" class="ic"/>
+  <g transform="translate(300,250)">
+    <path d="M-24,-30 H12 L24,-18 V30 H-24 Z" class="ic"/>
+    <path d="M12,-30 V-18 H24" class="ic"/>
+    <line x1="-14" y1="-14" x2="10" y2="-14" class="ic"/>
+    <line x1="-14" y1="-5" x2="4" y2="-5" class="ic"/>
+    <line x1="-32" y1="4" x2="32" y2="4" class="acs" stroke-dasharray="5 5"/>
+    <line x1="-14" y1="13" x2="12" y2="13" class="ic"/>
+    <line x1="-14" y1="22" x2="2" y2="22" class="ic"/>
   </g>
-  <!-- 3 compare -->
-  <g transform="translate(512,314)">
-    <ellipse cx="40" cy="12" rx="34" ry="11" class="ic"/>
-    <path d="M6,12 V70 a34,11 0 0 0 68,0 V12" class="ic"/>
-    <path d="M6,40 a34,11 0 0 0 68,0" class="ic"/>
-    <circle cx="76" cy="70" r="16" class="ac"/>
-    <text x="76" y="76" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#fff">=</text>
+  <g transform="translate(480,250)">
+    <ellipse cx="0" cy="-21" rx="24" ry="8" class="ic"/>
+    <path d="M-24,-21 V21 a24,8 0 0 0 48,0 V-21" class="ic"/>
+    <path d="M-24,0 a24,8 0 0 0 48,0" class="ic"/>
+    <circle cx="24" cy="20" r="11" class="ac"/>
+    <text x="24" y="25" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">=</text>
   </g>
-  <!-- 4 edit -->
-  <g transform="translate(800,312)">
-    <path d="M0,0 H58 L76,18 V86 H0 Z" class="ic"/>
-    <line x1="12" y1="30" x2="52" y2="30" class="ic"/>
-    <line x1="12" y1="46" x2="44" y2="46" class="acs"/>
-    <line x1="12" y1="62" x2="36" y2="62" class="ic"/>
-    <path d="M58,80 L92,46 L102,56 L68,90 L56,92 Z" fill="#fff" class="ic"/>
+  <g transform="translate(700,250)">
+    <path d="M-26,-30 H8 L20,-18 V30 H-26 Z" class="ic"/>
+    <path d="M8,-30 V-18 H20" class="ic"/>
+    <line x1="-16" y1="-10" x2="6" y2="-10" class="ic"/>
+    <line x1="-16" y1="2" x2="0" y2="2" class="acs"/>
+    <line x1="-16" y1="14" x2="-4" y2="14" class="ic"/>
+    <path d="M6,26 L28,4 L35,11 L13,33 L4,35 Z" fill="#fff" class="ic"/>
   </g>
-  <!-- 5 save -->
-  <g transform="translate(1010,314)">
-    <ellipse cx="40" cy="12" rx="34" ry="11" class="ic"/>
-    <path d="M6,12 V70 a34,11 0 0 0 68,0 V12" class="ic"/>
-    <path d="M6,40 a34,11 0 0 0 68,0" class="ic"/>
-    <circle cx="76" cy="70" r="16" class="ac"/>
-    <path d="M76,61 V77 M69,71 l7,7 l7,-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(880,250)">
+    <ellipse cx="0" cy="-21" rx="24" ry="8" class="ic"/>
+    <path d="M-24,-21 V21 a24,8 0 0 0 48,0 V-21" class="ic"/>
+    <path d="M-24,0 a24,8 0 0 0 48,0" class="ic"/>
+    <circle cx="24" cy="20" r="11" class="ac"/>
+    <path d="M24,13 V26 M19,21.5 l5,5 l5,-5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
-  <!-- labels -->
-  <g>
-    <rect x="55" y="430" width="150" height="44" class="lb"/><text x="130" y="458" text-anchor="middle" class="lbt">⌘K A · ⌘K G</text>
-    <text x="130" y="498" text-anchor="middle" class="sub">누를 때만 시작</text>
-    <rect x="270" y="430" width="150" height="44" class="lb"/><text x="345" y="458" text-anchor="middle" class="lbt">문단으로 나눔</text>
-    <text x="345" y="498" text-anchor="middle" class="sub">코드·링크 주소는 뺌</text>
-    <rect x="477" y="430" width="160" height="44" class="lb"/><text x="557" y="458" text-anchor="middle" class="lbt">저장된 결과와 비교</text>
-    <text x="557" y="498" text-anchor="middle" class="sub">문단 해시(SHA-256)</text>
-    <rect x="770" y="430" width="160" height="44" class="lb"/><text x="850" y="458" text-anchor="middle" class="lbt">고치거나 밑줄</text>
-    <text x="850" y="498" text-anchor="middle" class="sub">A는 고침, G는 밑줄만</text>
-    <rect x="975" y="430" width="150" height="44" class="lb"/><text x="1050" y="458" text-anchor="middle" class="lbt">결과 저장</text>
-    <text x="1050" y="498" text-anchor="middle" class="sub">다음엔 이 문단도 안 보냄</text>
-  </g>
+  <!-- labels: width 140, centred on columns -->
+  <rect x="50"  y="320" width="140" height="36" class="lb"/><text x="120" y="343" text-anchor="middle" class="lbt">⌘K A · ⌘K G</text>
+  <rect x="230" y="320" width="140" height="36" class="lb"/><text x="300" y="343" text-anchor="middle" class="lbt">문단으로 나눔</text>
+  <rect x="410" y="320" width="140" height="36" class="lb"/><text x="480" y="343" text-anchor="middle" class="lbt">저장된 결과와 비교</text>
+  <rect x="630" y="320" width="140" height="36" class="lb"/><text x="700" y="343" text-anchor="middle" class="lbt">고치거나 밑줄</text>
+  <rect x="810" y="320" width="140" height="36" class="lb"/><text x="880" y="343" text-anchor="middle" class="lbt">결과 저장</text>
 
-  <!-- local arrows -->
-  <line x1="205" y1="452" x2="266" y2="452" class="ar" marker-end="url(#k)"/>
-  <line x1="420" y1="452" x2="473" y2="452" class="ar" marker-end="url(#k)"/>
-  <line x1="930" y1="452" x2="971" y2="452" class="ar" marker-end="url(#k)"/>
+  <text x="120" y="376" text-anchor="middle" class="sub">누를 때만 시작</text>
+  <text x="300" y="376" text-anchor="middle" class="sub">코드·링크 주소는 뺌</text>
+  <text x="480" y="376" text-anchor="middle" class="sub">문단 해시(SHA-256)</text>
+  <text x="700" y="376" text-anchor="middle" class="sub">A는 고침, G는 밑줄만</text>
+  <text x="880" y="376" text-anchor="middle" class="sub">다음엔 이 문단도 안 보냄</text>
 
-  <!-- network -->
-  <path d="M557,305 V186" stroke="#0969da" stroke-width="3" fill="none" marker-end="url(#b)"/>
-  <path d="M850,186 V302" stroke="#0969da" stroke-width="3" fill="none" marker-end="url(#b)"/>
-  <text x="571" y="232" class="t-b t-accent" style="font-weight:700">바뀐 문단만</text>
-  <text x="836" y="232" class="t-b t-accent" text-anchor="end" style="font-weight:700">수정안 · 근거</text>
+  <!-- local arrows on the label centre line y=338 -->
+  <line x1="190" y1="338" x2="228" y2="338" stroke="#1f2328" stroke-width="2" marker-end="url(#k)"/>
+  <line x1="370" y1="338" x2="408" y2="338" stroke="#1f2328" stroke-width="2" marker-end="url(#k)"/>
+  <line x1="770" y1="338" x2="808" y2="338" stroke="#1f2328" stroke-width="2" marker-end="url(#k)"/>
+  <circle cx="210" cy="306" r="10" fill="#1f2328"/><text x="210" y="310" text-anchor="middle" class="numt">1</text>
+  <circle cx="390" cy="306" r="10" fill="#1f2328"/><text x="390" y="310" text-anchor="middle" class="numt">2</text>
+  <circle cx="790" cy="306" r="10" fill="#1f2328"/><text x="790" y="310" text-anchor="middle" class="numt">5</text>
 
-  <!-- bypass -->
-  <path d="M557,510 V560 H850 V514" stroke="#8c959f" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#g)"/>
-  <text x="703" y="586" text-anchor="middle" class="sub">이미 검사한 문단 · 코드: 보내지 않고 저장된 결과를 씀</text>
+  <!-- network arrows on the column lines -->
+  <line x1="480" y1="214" x2="480" y2="124" stroke="#0969da" stroke-width="2.5" marker-end="url(#b)"/>
+  <line x1="700" y1="122" x2="700" y2="212" stroke="#0969da" stroke-width="2.5" marker-end="url(#b)"/>
+  <circle cx="464" cy="146" r="10" fill="#1f2328"/><text x="464" y="150" text-anchor="middle" class="numt">3</text>
+  <text x="492" y="150" class="t-s t-accent" style="font-weight:700">바뀐 문단만</text>
+  <circle cx="716" cy="146" r="10" fill="#1f2328"/><text x="716" y="150" text-anchor="middle" class="numt">4</text>
+  <text x="688" y="150" text-anchor="end" class="t-s t-accent" style="font-weight:700">수정안 · 근거</text>
 
-  <!-- numbers -->
-  <g>
-    <circle cx="236" cy="420" r="14" class="num"/><text x="236" y="425" text-anchor="middle" class="numt">1</text>
-    <circle cx="447" cy="420" r="14" class="num"/><text x="447" y="425" text-anchor="middle" class="numt">2</text>
-    <circle cx="533" cy="232" r="14" class="num"/><text x="533" y="237" text-anchor="middle" class="numt">3</text>
-    <circle cx="874" cy="232" r="14" class="num"/><text x="874" y="237" text-anchor="middle" class="numt">4</text>
-    <circle cx="951" cy="420" r="14" class="num"/><text x="951" y="425" text-anchor="middle" class="numt">5</text>
-  </g>
+  <!-- bypass under columns 3-4 -->
+  <path d="M480,388 V420 H700 V392" stroke="#8c959f" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#g)"/>
+  <text x="590" y="442" text-anchor="middle" class="sub">이미 검사한 문단 · 코드는 보내지 않고 저장된 결과를 씀</text>
 </svg></body></html>
