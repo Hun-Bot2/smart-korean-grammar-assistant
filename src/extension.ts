@@ -10,6 +10,7 @@ import { CustomDictionaryPanel } from './customDictionaryPanel';
 import { CursorActions } from './cursorActions';
 import { applyDecorations, applyInlineHints, clearDecorations, disposeDecorations } from './decorations';
 import { DiagnosticsManager } from './diagnostics';
+import { groupCounts, registerFixFeedback, seconds } from './fixFeedback';
 import { BkgaHoverProvider } from './hoverProvider';
 import { initLogger, log } from './logger';
 import { applySuggestion, reviewAndApply } from './review';
@@ -31,7 +32,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const dictionary = new CustomDictionaryService(credentials);
   const status = new StatusBarManager();
   const cursor = new CursorActions(manager);
-  sub(credentials, manager, dictionary, status, { dispose: disposeDecorations });
+  sub(credentials, manager, dictionary, status, { dispose: disposeDecorations }, registerFixFeedback());
 
   // ---- rendering --------------------------------------------------------
 
@@ -184,12 +185,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.window.showWarningMessage('BKGA: 이 문서는 검사 대상이 아닙니다 (Markdown, bkga.includePaths 확인).');
       return;
     }
+    const startedAt = Date.now();
     const state = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: 'BKGA: 바른으로 검사 중…' },
+      { location: vscode.ProgressLocation.Window, title: 'BKGA 검사 중' },
       () => manager.analyze(doc)
     );
-    if (state?.status === 'noKey') {
+    if (state?.status === 'noKey' && state.issues.length === 0) {
       vscode.commands.executeCommand('bkga.setApiKey');
+      return;
+    }
+    if (state && (state.status === 'ok' || state.status === 'noKey')) {
+      const shown = cursor.issues(doc);
+      const took = seconds(Date.now() - startedAt);
+      vscode.window.setStatusBarMessage(
+        shown.length === 0
+          ? `$(check) BKGA: 고칠 곳이 없습니다 · ${took}`
+          : `$(search) BKGA: ${shown.length}곳 발견 · ${groupCounts(shown)} · ${took} — Cmd/Ctrl+K G Shift+F로 전체 고치기`,
+        8000
+      );
     }
   });
 
