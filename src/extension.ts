@@ -125,7 +125,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   command('bkga.setApiKey', async () => {
     const key = await vscode.window.showInputBox({
-      title: '바른 API 키 설정',
+      title: '바른AI API 키 설정',
       prompt: `bareun.ai에서 발급받은 API 키를 붙여넣으세요. 키는 OS 보안 저장소에만 저장됩니다.`,
       password: true,
       ignoreFocusOut: true,
@@ -147,7 +147,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   command('bkga.clearApiKey', async () => {
     const yes = '삭제';
-    const choice = await vscode.window.showWarningMessage('BKGA: 저장된 바른 API 키를 삭제할까요?', { modal: true }, yes);
+    const choice = await vscode.window.showWarningMessage('BKGA: 저장된 바른AI API 키를 삭제할까요?', { modal: true }, yes);
     if (choice === yes) {
       await credentials.clearApiKey();
       vscode.window.setStatusBarMessage('BKGA: API 키를 삭제했습니다', 3000);
@@ -264,7 +264,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const picked = await vscode.window.showQuickPick(
       order.map((key) => ({
         label: DICT_CATEGORY_LABELS[key].title,
-        description: key === suggested ? '바른 추천' : DICT_CATEGORY_LABELS[key].subtitle,
+        description: key === suggested ? '바른AI 추천' : DICT_CATEGORY_LABELS[key].subtitle,
         detail: DICT_CATEGORY_LABELS[key].helper,
         key,
       })),

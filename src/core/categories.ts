@@ -38,7 +38,7 @@ const INFO: Record<string, Omit<CategoryInfo, 'name'>> = {
   CONFUSABLE_WORDS: { label: '혼동 단어', what: '비슷한 다른 말과 헷갈렸어요', group: 'vocabulary' },
   SENTENCE: { label: '문장', what: '문장 구성이 어색해요', group: 'other' },
   CONFIRM: { label: '확인 필요', what: '맞는지 한번 확인해 보세요', group: 'other' },
-  UNKNOWN: { label: '기타', what: '바른이 고칠 곳으로 표시했어요', group: 'other' },
+  UNKNOWN: { label: '기타', what: '바른AI가 고칠 곳으로 표시했어요', group: 'other' },
   /** Found locally, not by Bareun: Korean typed in English keyboard mode. */
   KEYBOARD: { label: '한/영 전환', what: '한/영 전환 없이 친 한글 같아요', group: 'spelling' },
 };

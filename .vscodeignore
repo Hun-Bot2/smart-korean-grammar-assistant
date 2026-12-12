@@ -40,7 +40,6 @@ tsconfig.test.json
 tsconfig.integration.json
 # screenshots: the README pulls them from GitHub, the package doesn't need them
 *.png
-!BKGA-Small.png
 assets/**
 bareun_korean_grammer_checker.png
 out/**/*.map

@@ -385,7 +385,7 @@ export class DiagnosticsManager implements vscode.Disposable {
     try {
       if (toSend >= LONG_SEND_CHARS && total > 1) {
         await vscode.window.withProgress(
-          { location: vscode.ProgressLocation.Notification, title: 'BKGA: 바른 서버에서 검사 중', cancellable: true },
+          { location: vscode.ProgressLocation.Notification, title: 'BKGA: 바른AI 서버에서 검사 중', cancellable: true },
           async (p, token) => {
             token.onCancellationRequested(() => {
               cancelled = true;
@@ -468,7 +468,7 @@ export class DiagnosticsManager implements vscode.Disposable {
       const action = '로그 보기';
       void vscode.window
         .showWarningMessage(
-          `BKGA: 문단 ${skipped}개는 바른 서버 응답이 늦어 이번에 검사하지 못했습니다. 나머지 결과는 표시했고, 다시 실행하면 그 문단만 보냅니다.`,
+          `BKGA: 문단 ${skipped}개는 바른AI 서버 응답이 늦어 이번에 검사하지 못했습니다. 나머지 결과는 표시했고, 다시 실행하면 그 문단만 보냅니다.`,
           action
         )
         .then((choice) => choice === action && log.show());
