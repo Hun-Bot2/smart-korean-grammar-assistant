@@ -2,11 +2,12 @@
   "name": "bareun-korean-grammar-assistant",
   "displayName": "바른AI 한국어 맞춤법 검사기 (BKGA)",
   "publisher": "Hun-Bot",
-  "version": "1.1.2",
+  "version": "1.1.3",
+  "private": true,
   "engines": {
     "vscode": "^1.85.0"
   },
-  "description": "바른AI(Bareun AI) 교정 API로 Markdown 문서의 맞춤법, 띄어쓰기, 표준어를 검사하고 수정합니다.",
+  "description": "바른AI(Bareun AI) 교정 API로 Markdown, MDX, 텍스트 문서의 맞춤법, 띄어쓰기, 표준어를 검사하고 수정합니다.",
   "main": "./out/extension.js",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -15,27 +16,26 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
+    "clean": "node -e \"for (const dir of ['out', 'out-test']) fs.rmSync(dir, { recursive: true, force: true })\"",
+    "compile": "npm run clean && tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "prepare": "npm run compile",
-    "test": "NODE_NO_WARNINGS=1 mocha -r ts-node/register --project tsconfig.test.json 'tests/unit/**/*.test.ts' --timeout 10000",
-    "package": "vsce package",
-    "publish": "vsce publish",
-    "lint:types": "tsc -p ./ --noEmit",
-    "test:integration": "tsc -p tsconfig.integration.json && node out-test/integration/runTest.js"
+    "typecheck": "tsc -p ./ --noEmit && tsc -p tsconfig.test.json && tsc -p tsconfig.integration.json --noEmit",
+    "test": "mocha",
+    "check": "npm run typecheck && npm test",
+    "test:integration": "npm run compile && tsc -p tsconfig.integration.json && node out-test/integration/runTest.js",
+    "package": "npx --yes @vscode/vsce@4.1.1 package --no-dependencies",
+    "publish": "vsce publish"
   },
   "author": {
     "name": "Hun-Bot"
   },
   "license": "MIT",
   "devDependencies": {
-    "@types/chai": "^4.3.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^18.19.0",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^3.1.0",
-    "chai": "^4.3.0",
-    "mocha": "^11.8.0",
+    "mocha": "^11.8.2",
     "ts-node": "^10.9.1",
     "typescript": "^5.0.0"
   },
@@ -63,7 +63,7 @@
           "type": "boolean",
           "default": true,
           "order": 0,
-          "description": "한국어 문법 검사를 켭니다."
+          "description": "맞춤법 검사를 켭니다."
         },
         "bkga.bareun.endpoint": {
           "type": "string",
@@ -76,6 +76,7 @@
           "type": "string",
           "default": "",
           "scope": "application",
+          "ignoreSync": true,
           "order": 99,
           "markdownDeprecationMessage": "API 키는 이제 OS 보안 저장소에 보관합니다. 명령 팔레트에서 `BKGA: API 키 설정`을 실행하세요. 여기 남은 값은 자동으로 옮겨진 뒤 지워집니다.",
           "description": "(사용 중단) 명령 \"BKGA: API 키 설정\"을 사용하세요."
@@ -117,11 +118,9 @@
           "items": {
             "type": "string"
           },
-          "default": [
-            "**/*.md"
-          ],
+          "default": [],
           "order": 30,
-          "markdownDescription": "검사할 파일의 glob 패턴 (예: `[\"content/blog/**/*.md\"]`). 빈 배열이면 모든 Markdown 파일을 검사합니다."
+          "markdownDescription": "검사할 파일의 glob 패턴 (예: `[\"content/blog/**/*.md\"]`). 비워 두면 `.md`, `.mdx`, `.txt` 문서를 모두 검사합니다."
         },
         "bkga.ignoreWords": {
           "type": "array",
@@ -136,7 +135,7 @@
           "type": "boolean",
           "default": true,
           "order": 41,
-          "description": "영어로만 된 부분에는 진단을 표시하지 않습니다."
+          "description": "영어 단어를 바꾸는 교정은 표시하지 않고, 한글이 없는 문장은 바른AI로 보내지 않습니다."
         },
         "bkga.maxDocumentLength": {
           "type": "number",
@@ -149,7 +148,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "description": "검사 결과를 이 컴퓨터의 VS Code 확장 저장소에 보관해, VS Code를 다시 켜도 바뀌지 않은 문단은 다시 보내지 않습니다. 끄면 결과는 VS Code를 끌 때까지만 메모리에 남습니다. 지우려면 \"BKGA: 저장된 검사 결과 지우기\"."
+          "description": "검사 결과를 이 컴퓨터의 VS Code 확장 저장소에 암호화해 보관해, VS Code를 다시 켜도 바뀌지 않은 문장은 다시 보내지 않습니다. 끄면 저장된 파일을 지우고, 결과는 VS Code를 끌 때까지만 메모리에 남습니다. 지우려면 \"BKGA: 저장된 검사 결과 지우기\"."
         },
         "bkga.customDictionary.enabled": {
           "type": "boolean",
@@ -192,7 +191,7 @@
         },
         "bkga.customDictionary.cpCaretSet": {
           "type": "array",
-          "description": "복합명사 분리(^) 사전에 추가할 단어 목록.",
+          "description": "복합명사 분리 사전에 추가할 단어 목록. 띄어 쓸 자리를 ^로 표시합니다 (예: 형태소^분석).",
           "items": {
             "type": "string"
           },
@@ -445,13 +444,13 @@
         "command": "bkga.fixAll",
         "key": "ctrl+k a",
         "mac": "cmd+k a",
-        "when": "editorTextFocus && editorLangId == markdown"
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
       },
       {
         "command": "bkga.analyzeDocument",
         "key": "ctrl+k g",
         "mac": "cmd+k g",
-        "when": "editorTextFocus && editorLangId == markdown"
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
       }
     ],
     "menus": {
@@ -474,11 +473,11 @@
         },
         {
           "command": "bkga.fixDocument",
-          "when": "editorLangId == markdown"
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
         {
           "command": "bkga.analyzeDocument",
-          "when": "editorLangId == markdown"
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
         {
           "command": "bkga.addSelectionToCustomDictionary",
@@ -486,15 +485,15 @@
         },
         {
           "command": "bkga.ignoreAtCursor",
-          "when": "editorLangId == markdown"
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
         {
           "command": "bkga.addWordAtCursor",
-          "when": "editorLangId == markdown"
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
         {
           "command": "bkga.fixAll",
-          "when": "editorLangId == markdown"
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
         {
           "command": "bkga.fixSelection",
@@ -504,12 +503,12 @@
       "editor/context": [
         {
           "command": "bkga.fixAll",
-          "when": "editorLangId == markdown",
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/",
           "group": "1_modification@89"
         },
         {
           "command": "bkga.addWordAtCursor",
-          "when": "editorLangId == markdown",
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/",
           "group": "1_modification@91"
         }
       ]
@@ -517,8 +516,8 @@
     "walkthroughs": [
       {
         "id": "bkga.gettingStarted",
-        "title": "바른AI 한국어 문법 검사기 시작하기",
-        "description": "API 키를 넣고, Markdown 문서를 열고, 제안을 고치는 데까지 1분이면 됩니다.",
+        "title": "바른AI 한국어 맞춤법 검사기 시작하기",
+        "description": "API 키를 넣고, 문서를 열고, 제안을 고치는 데까지 1분이면 됩니다.",
         "steps": [
           {
             "id": "getKey",
@@ -545,7 +544,7 @@
           {
             "id": "fix",
             "title": "3. 전체 고치기",
-            "description": "Markdown 문서에서 `Cmd/Ctrl+K` → `A`를 누르면 그때 문서를 바른AI로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
+            "description": "Markdown, MDX, 텍스트 문서에서 `Cmd/Ctrl+K` → `A`를 누르면 그때 문서를 바른AI로 보내 검사하고, 찾은 문제를 한 번에 고칩니다. 입력하는 동안에는 아무것도 보내지 않습니다. 결과가 마음에 안 들면 `Cmd/Ctrl+Z` 한 번으로 되돌리세요.\n[지금 전체 고치기](command:bkga.fixAll)",
             "media": {
               "markdown": "media/walkthrough/fix.md"
             },
@@ -570,7 +569,12 @@
     ]
   },
   "activationEvents": [
-    "onLanguage:markdown"
+    "onLanguage:markdown",
+    "onLanguage:mdx",
+    "onLanguage:prompt",
+    "onLanguage:instructions",
+    "onLanguage:chatagent",
+    "onLanguage:skill"
   ],
   "categories": [
     "Linters",
@@ -587,6 +591,7 @@
     "spellcheck",
     "proofreading",
     "markdown",
+    "mdx",
     "bareun",
     "bareun ai",
     "바른AI",

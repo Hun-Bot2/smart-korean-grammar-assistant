@@ -1,22 +1,7 @@
 import * as assert from 'assert';
-import { shouldIgnoreSnippet } from '../../src/core/filters';
 import { LruCache } from '../../src/core/lru';
 import { applyEdits, nonOverlapping } from '../../src/core/textEdits';
-import { isDictKey, validateDictWord } from '../../src/customDictionaryMeta';
-
-describe('filters', () => {
-  const opts = { ignoreEnglish: true };
-  it('ignores English-only snippets', () => {
-    assert.ok(shouldIgnoreSnippet('Hello world', 'TYPO', opts));
-    assert.ok(!shouldIgnoreSnippet('안되요', 'TYPO', opts));
-  });
-  it('keeps zero-width spacing insertions', () => {
-    assert.ok(!shouldIgnoreSnippet('', 'SPACING', opts));
-  });
-  it('ignores shortcut spacing like Cmd+K', () => {
-    assert.ok(shouldIgnoreSnippet('Cmd+K', 'SPACING', opts));
-  });
-});
+import { isDictKey, validateDictWord, validateWord } from '../../src/core/dictionaryWords';
 
 describe('text edits', () => {
   it('applies non-overlapping edits back to front', () => {
@@ -53,15 +38,60 @@ describe('dictionary input validation', () => {
     assert.strictEqual(validateDictWord('x'.repeat(65)).ok, false);
     assert.deepStrictEqual(validateDictWord(' 바른 '), { ok: true, word: '바른' });
   });
+  it('keeps out of the dictionary what Bareun does not take, but lets it be ignored', () => {
+    for (const word of ['바른 AI', 'Node.js', '"인용"', '가·나']) {
+      assert.strictEqual(validateDictWord(word).ok, false, word);
+      assert.strictEqual(validateWord(word).ok, true, word);
+    }
+    for (const word of ['형태소^분석', 'BKGA-2', '바른AI', 'C++']) {
+      assert.strictEqual(validateDictWord(word).ok, true, word);
+    }
+  });
   it('accepts only known dictionary keys', () => {
     assert.ok(isDictKey('npSet'));
     assert.ok(!isDictKey('__proto__'));
   });
 });
 
+describe('what a dictionary word can change', () => {
+  const { tracesIn, wordTraces } = require('../../src/core/dictionaryWords');
+  const none = { npSet: [], cpSet: [], cpCaretSet: [], vvSet: [], vaSet: [] };
+  const concerns = (sets: object, text: string) => tracesIn(text, wordTraces({ ...none, ...sets })).length > 0;
+
+  it('is a sentence the word occurs in, whatever the spacing, ending or case', () => {
+    assert.ok(concerns({ npSet: ['바른AI'] }, '바른ai로 검사한다'));
+    assert.ok(concerns({ cpSet: ['형태소분석'] }, '형태소 분석을 한다'));
+    assert.ok(concerns({ cpCaretSet: ['디지털^인문학'] }, '디지털인문학 수업'));
+    assert.ok(concerns({ vvSet: ['카톡하다'] }, '어제 카톡했다'));
+    assert.ok(concerns({ vaSet: ['소녀스럽다'] }, '소녀스러운 옷'));
+  });
+
+  it('is no other sentence', () => {
+    assert.ok(!concerns({ npSet: ['바른AI'], vvSet: ['카톡하다'] }, '오늘은 글을 고친다'));
+    assert.ok(!concerns({}, '오늘은 글을 고친다'));
+  });
+
+  it('is every sentence for a verb of one syllable, which can look like anything', () => {
+    assert.ok(concerns({ vvSet: ['푸다'] }, '물을 퍼 왔다'));
+  });
+
+  it('is unsettled for a minute after a sync, for the words that came or went', () => {
+    const { afterSync, unsettledTraces } = require('../../src/core/dictionaryWords');
+    const first = afterSync(undefined, 'mine', ['가나', '다라'], 0);
+    assert.deepStrictEqual(unsettledTraces(first, 1000), ['가나', '다라']);
+    assert.deepStrictEqual(unsettledTraces(first, 60_000), []);
+    const removed = afterSync(first, 'mine', ['다라'], 100_000);
+    assert.deepStrictEqual(unsettledTraces(removed, 100_001), ['가나']);
+    const added = afterSync(removed, 'mine', ['다라', '마바'], 110_000);
+    assert.deepStrictEqual(unsettledTraces(added, 110_001), ['마바', '가나'], 'and those of the sync before it');
+    assert.deepStrictEqual(unsettledTraces(afterSync(added, 'other', ['다라'], 111_000), 111_001), ['다라']);
+    assert.deepStrictEqual(unsettledTraces(undefined, 0), []);
+  });
+});
+
 describe('stripPunctuation', () => {
   it('drops surrounding punctuation only', () => {
-    const { stripPunctuation } = require('../../src/customDictionaryMeta');
+    const { stripPunctuation } = require('../../src/core/dictionaryWords');
     assert.strictEqual(stripPunctuation(' 되요. '), '되요');
     assert.strictEqual(stripPunctuation('"글다듬이"'), '글다듬이');
     assert.strictEqual(stripPunctuation('디지털^인문학'), '디지털^인문학');
@@ -70,7 +100,7 @@ describe('stripPunctuation', () => {
 });
 
 describe('dictionaryCandidate', () => {
-  const { dictionaryCandidate } = require('../../src/customDictionaryMeta');
+  const { dictionaryCandidate } = require('../../src/core/dictionaryWords');
   it('offers nouns Bareun tags with a POS', () => {
     assert.deepStrictEqual(dictionaryCandidate('글다듬이', 'POS_NNG'), { word: '글다듬이', dictKey: 'cpSet' });
     assert.deepStrictEqual(dictionaryCandidate('바른', 'POS_NNP'), { word: '바른', dictKey: 'npSet' });

@@ -12,10 +12,10 @@ export function validateEndpoint(raw: string | undefined, fallback: string): End
   try {
     url = new URL(value);
   } catch {
-    return { ok: false, reason: `엔드포인트 URL 형식이 올바르지 않습니다: ${value}` };
+    return { ok: false, reason: '설정에 적힌 서버 주소가 올바르지 않습니다.' };
   }
   if (url.username || url.password) {
-    return { ok: false, reason: '엔드포인트 URL에 사용자 정보(user:pass@)를 넣을 수 없습니다.' };
+    return { ok: false, reason: '서버 주소에 아이디와 비밀번호(user:pass@)를 넣을 수 없습니다.' };
   }
   if (url.protocol === 'https:') {
     return { ok: true, url: url.toString() };
@@ -25,10 +25,6 @@ export function validateEndpoint(raw: string | undefined, fallback: string): End
   }
   return {
     ok: false,
-    reason: 'API 키 보호를 위해 엔드포인트는 https만 허용됩니다 (로컬 서버는 http://localhost 허용).',
+    reason: 'API 키를 보호하기 위해 https 주소로만 보냅니다. 이 컴퓨터의 서버만 http를 쓸 수 있습니다.',
   };
-}
-
-export function isDefaultEndpoint(raw: string | undefined): boolean {
-  return !(raw ?? '').trim();
 }

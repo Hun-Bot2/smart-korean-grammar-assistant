@@ -1,83 +1,41 @@
 import { Issue } from './bareunResponse';
-import { Span } from './markdown';
+import { Span } from './spans';
 
 export const BATCH_SEPARATOR = '\n\n';
 
-export interface BatchPart {
-  /** Index into the block list given to buildBatches. */
-  blockIndex: number;
-  /** Offset of the block inside the batch content. */
-  offset: number;
-  length: number;
-}
-
+/** Several texts in one request. */
 export interface Batch {
   content: string;
-  parts: BatchPart[];
+  /** Where each text lies in `content`. */
+  parts: Span[];
 }
 
-/**
- * Pack blocks into as few requests as possible without exceeding maxChars.
- * A single block longer than maxChars goes out alone.
- */
-export function buildBatches(texts: readonly string[], maxChars: number): Batch[] {
-  const batches: Batch[] = [];
-  let current: Batch | undefined;
-  texts.forEach((text, blockIndex) => {
-    const extra = current ? BATCH_SEPARATOR.length + text.length : text.length;
-    if (!current || current.content.length + extra > maxChars) {
-      current = { content: '', parts: [] };
-      batches.push(current);
-    } else {
-      current.content += BATCH_SEPARATOR;
-    }
-    current.parts.push({ blockIndex, offset: current.content.length, length: text.length });
-    current.content += text;
+export function joinTexts(texts: readonly string[]): Batch {
+  let start = 0;
+  const parts = texts.map((text) => {
+    const part = { start, end: start + text.length };
+    start = part.end + BATCH_SEPARATOR.length;
+    return part;
   });
-  return batches;
+  return { content: texts.join(BATCH_SEPARATOR), parts };
 }
 
-/** Split a batch of several blocks into two smaller ones (block indexes kept). */
-export function splitBatch(batch: Batch, texts: readonly string[]): Batch[] {
-  const half = Math.ceil(batch.parts.length / 2);
-  return [batch.parts.slice(0, half), batch.parts.slice(half)].map((parts) => {
-    const out: Batch = { content: '', parts: [] };
-    for (const p of parts) {
-      if (out.parts.length > 0) {
-        out.content += BATCH_SEPARATOR;
-      }
-      out.parts.push({ blockIndex: p.blockIndex, offset: out.content.length, length: p.length });
-      out.content += texts[p.blockIndex];
-    }
-    return out;
-  });
+/** The issues of each text, in offsets of that text. Issues that touch a separator are dropped. */
+export function splitIssues(batch: Batch, issues: readonly Issue[]): Issue[][] {
+  return batch.parts.map((part) =>
+    issues
+      .filter((issue) => issue.start >= part.start && issue.end <= part.end)
+      .map((issue) => ({ ...issue, start: issue.start - part.start, end: issue.end - part.start }))
+  );
 }
 
-/**
- * Assign issues found in a batch back to their blocks, rebased to block-relative
- * offsets. Issues that touch a separator are dropped.
- */
-export function splitBatchIssues(batch: Batch, issues: readonly Issue[]): Map<number, Issue[]> {
-  const result = new Map<number, Issue[]>();
-  for (const part of batch.parts) {
-    result.set(part.blockIndex, []);
-  }
-  for (const issue of issues) {
-    const part = batch.parts.find(
-      (p) => issue.start >= p.offset && issue.end <= p.offset + p.length
-    );
-    if (!part) {
-      continue;
-    }
-    result.get(part.blockIndex)!.push({
-      ...issue,
-      start: issue.start - part.offset,
-      end: issue.end - part.offset,
-    });
-  }
-  return result;
+/** What Bareun bills: runs of characters between spaces (어절). */
+export function countWords(text: string): number {
+  return text.match(/\S+/g)?.length ?? 0;
 }
 
-export function spanText(text: string, span: Span): string {
-  return text.slice(span.start, span.end);
+/** Length of the texts as one request. */
+export function countChars(texts: readonly string[]): number {
+  const separators = Math.max(0, texts.length - 1) * BATCH_SEPARATOR.length;
+  return texts.reduce((n, text) => n + text.length, separators);
 }

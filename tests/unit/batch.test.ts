@@ -1,6 +1,6 @@
 import * as assert from 'assert';
-import { buildBatches, splitBatchIssues } from '../../src/core/batch';
 import { Issue } from '../../src/core/bareunResponse';
+import { countChars, countWords, joinTexts, splitIssues } from '../../src/core/batch';
 
 const issue = (start: number, end: number): Issue => ({
   start,
@@ -10,22 +10,23 @@ const issue = (start: number, end: number): Issue => ({
   category: 'TYPO',
 });
 
-describe('batching', () => {
-  it('packs blocks under the size limit', () => {
-    const batches = buildBatches(['aaaa', 'bbbb', 'cccc'], 10);
-    assert.deepStrictEqual(batches.map((b) => b.content), ['aaaa\n\nbbbb', 'cccc']);
+describe('batch', () => {
+  it('gives each text its own issues and drops one that crosses a separator', () => {
+    const batch = joinTexts(['가나다', '라마바']);
+    assert.strictEqual(batch.content, '가나다\n\n라마바');
+    const split = splitIssues(batch, [issue(0, 2), issue(5, 7), issue(2, 6)]);
+    assert.deepStrictEqual(split.map((issues) => issues.map((i) => [i.start, i.end])), [[[0, 2]], [[0, 2]]]);
   });
 
-  it('sends an oversized block alone', () => {
-    const batches = buildBatches(['a', 'x'.repeat(50), 'b'], 10);
-    assert.strictEqual(batches.length, 3);
+  it('counts characters as they travel', () => {
+    for (const texts of [[], ['가'], ['가 나', '다', '라']]) {
+      assert.strictEqual(countChars(texts), joinTexts(texts).content.length);
+    }
   });
 
-  it('rebases issues to their block and drops ones crossing a separator', () => {
-    const [batch] = buildBatches(['가나다', '라마바'], 100);
-    // content: '가나다\n\n라마바'
-    const split = splitBatchIssues(batch, [issue(0, 2), issue(5, 7), issue(2, 6)]);
-    assert.deepStrictEqual(split.get(0)!.map((i) => [i.start, i.end]), [[0, 2]]);
-    assert.deepStrictEqual(split.get(1)!.map((i) => [i.start, i.end]), [[0, 2]]);
+  it('counts words as Bareun bills them', () => {
+    assert.strictEqual(countWords('바른AI는 맞춤법을 검사합니다'), 3); // the example in its billing guide
+    assert.strictEqual(countWords(' | 가 |\n\n나 '), 4);
+    assert.strictEqual(countWords(''), 0);
   });
 });

@@ -13,8 +13,9 @@ lerna-debug.log*
 ## VS Code extension build
 *.vsix
 
-## VS Code workspace
-.vscode/
+## VS Code workspace: settings.json can hold keys, only the F5 configuration is shared
+.vscode/*
+!.vscode/launch.json
 *.code-workspace
 
 ## Mac
@@ -52,10 +53,19 @@ coverage/
 .cache/
 
 
-test.md
-Temp.md
-foqn.md
-.specify/
-.vscode/settings.json
+## Test output
 out-test/
 .vscode-test/
+
+## Notes and raw captures kept in the root while working; finished images go to docs/images/
+/test.md
+/Temp.md
+/foqn.md
+/*.mov
+/*.mp4
+/*.png
+/*.gif
+
+## Personal agent settings; the shared ones are AGENTS.md, CLAUDE.md and .claude/skills/
+CLAUDE.local.md
+.claude/settings.local.json

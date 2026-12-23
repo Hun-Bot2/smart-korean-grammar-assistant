@@ -57,6 +57,29 @@ const POS_BY_NUMBER: Record<number, string> = {
   5: 'POS_VA',
 };
 
+/** What the user's plan allows, from Bareun's usage API. */
+export interface Usage {
+  /** Words that can still be sent in this period, bought ones included. Infinity without a limit. */
+  wordsLeft: number;
+  requestsPerSecond?: number;
+}
+
+/** Undefined if the answer does not say what is left. */
+export function parseUsage(json: unknown): Usage | undefined {
+  const { quota, limits } = isObj(json) ? json : {};
+  if (!isObj(quota)) {
+    return undefined;
+  }
+  const left = quota.limit === null ? Infinity : num(quota.remaining);
+  if (left === undefined) {
+    return undefined;
+  }
+  return {
+    wordsLeft: Math.max(0, left) + Math.max(0, num(quota.onetime_balance) ?? 0),
+    requestsPerSecond: (isObj(limits) && num(limits.rate_limit_per_sec)) || undefined,
+  };
+}
+
 /**
  * Parse a CorrectErrorResponse. The body is untrusted input: every field is
  * type-checked, offsets are bounds-checked, and a block whose span does not
