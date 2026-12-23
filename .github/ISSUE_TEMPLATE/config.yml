@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 보안 취약점 신고
+    url: https://github.com/Hun-Bot2/smart-korean-grammar-assistant/security/advisories/new
+    about: 비공개로 알려 주세요. 공개 이슈에 올리지 마세요.
+  - name: 교정 결과, API 키, 요금 문의
+    url: https://bareun.ai/
+    about: 교정 판단과 계정은 바른AI에서 관리합니다.

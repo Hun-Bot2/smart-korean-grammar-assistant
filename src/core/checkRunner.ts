@@ -1,0 +1,128 @@
+import { PARALLEL_REQUESTS } from '../constants';
+import { BareunError } from './bareunError';
+import { Issue } from './bareunResponse';
+import { BATCH_SEPARATOR, countChars, joinTexts, splitIssues } from './batch';
+import { Pace } from './pace';
+
+export interface CheckRun {
+  /** What to send, most urgent first. */
+  texts: readonly string[];
+  /** Once it fires nothing more leaves, and the outcome comes at once. */
+  signal: AbortSignal;
+  pace: Pace;
+  send(content: string): Promise<Issue[]>;
+  /**
+   * Bareun's answer for texts[index], as soon as it arrives. After a stop, what
+   * was already on its way still arrives here: it is paid for.
+   */
+  onAnswer(index: number, issues: Issue[]): void;
+  /** How many of the texts are answered. */
+  onProgress(done: number, total: number): void;
+}
+
+export interface CheckOutcome {
+  requests: number;
+  /** Indexes of the texts Bareun gave no answer for. */
+  unanswered: number[];
+  /** Why the run stopped before the end, if it did. */
+  error?: BareunError;
+  /** Settles when nothing of this run is on its way any more. */
+  landed: Promise<unknown>;
+}
+
+/** After this many failures in a row it is the server, not one hard sentence. */
+const MAX_FAILURES_IN_ROW = PARALLEL_REQUESTS;
+
+/**
+ * Send texts to Bareun in small requests side by side.
+ * - A request that times out or gets a 5xx is retried as two halves; a single
+ *   text that still fails is reported as unanswered.
+ * - A request that gets a 429 is sent again, at the pace that leads to.
+ * - Whatever was answered before a failure or a stop counts.
+ */
+export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
+  const { texts, signal, pace } = run;
+  const chars = countChars(texts);
+  const waiting = [...texts.keys()];
+  /** Halves of requests the server choked on: they leave as they are. */
+  const halves: number[][] = [];
+  const unanswered = new Set(waiting);
+  const flying = new Set<Promise<void>>();
+  let requests = 0;
+  let failuresInRow = 0;
+  let failure: { error: unknown } | undefined;
+
+  /** The next texts to travel together: at least one, however long it is. */
+  const take = (): number[] => {
+    const limit = pace.sizeFor(chars);
+    let n = 1;
+    let length = texts[waiting[0]].length;
+    while (n < waiting.length && (length += BATCH_SEPARATOR.length + texts[waiting[n]].length) <= limit) {
+      n++;
+    }
+    return waiting.splice(0, n);
+  };
+
+  const fly = async (indexes: number[], leftAt: number): Promise<void> => {
+    const batch = joinTexts(indexes.map((i) => texts[i]));
+    requests++;
+    try {
+      const issues = await run.send(batch.content);
+      failuresInRow = 0;
+      pace.answered(leftAt, batch.content.length);
+      splitIssues(batch, issues).forEach((found, n) => {
+        unanswered.delete(indexes[n]);
+        run.onAnswer(indexes[n], found);
+      });
+      run.onProgress(texts.length - unanswered.size, texts.length);
+    } catch (error) {
+      if (error instanceof BareunError && error.kind === 'timeout') {
+        pace.answered(leftAt, batch.content.length);
+      }
+      if (error instanceof BareunError && error.kind === 'rateLimit' && pace.refused(leftAt, error.retryAfterMs)) {
+        waiting.unshift(...indexes);
+      } else if (!isOverload(error) || ++failuresInRow >= MAX_FAILURES_IN_ROW) {
+        failure ??= { error };
+      } else if (indexes.length > 1) {
+        const middle = Math.ceil(indexes.length / 2);
+        halves.push(indexes.slice(0, middle), indexes.slice(middle));
+      }
+    }
+  };
+
+  const stopped = new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+  run.onProgress(0, texts.length);
+  while (!signal.aborted) {
+    const idle = failure !== undefined || waiting.length + halves.length === 0;
+    if (idle && flying.size === 0) {
+      break;
+    }
+    if (idle || flying.size >= PARALLEL_REQUESTS) {
+      await Promise.race([stopped, ...flying]);
+    } else if (pace.waitMs() > 0) {
+      let timer: NodeJS.Timeout | undefined;
+      const turn = new Promise((resolve) => (timer = setTimeout(resolve, pace.waitMs())));
+      await Promise.race([stopped, turn, ...flying]);
+      clearTimeout(timer);
+    } else {
+      const flight: Promise<void> = fly(halves.shift() ?? take(), pace.leave()).finally(() => flying.delete(flight));
+      flying.add(flight);
+    }
+  }
+
+  let error = failure?.error;
+  if (signal.aborted) {
+    error = new BareunError('요청이 취소되었습니다.', 'aborted');
+  } else if (failure && !(error instanceof BareunError)) {
+    throw error;
+  }
+  return {
+    requests,
+    unanswered: [...unanswered],
+    error: error as BareunError | undefined,
+    landed: Promise.all(flying),
+  };
+}
+
+const isOverload = (error: unknown): boolean =>
+  error instanceof BareunError && (error.kind === 'timeout' || (error.kind === 'http' && (error.status ?? 0) >= 500));

@@ -4,17 +4,26 @@ import { AddressInfo } from 'net';
 export interface RecordedRequest {
   path: string;
   apiKey: string | undefined;
+  appId: string | undefined;
   body: any;
+  /** Answered with a 429. */
+  refused: boolean;
 }
 
 /**
- * A stand-in for api.bareun.ai: flags every '되요' as SPACING/GRAMMER with
- * UTF-32 offsets, exactly like the real CorrectError endpoint.
+ * A stand-in for api.bareun.ai: flags every '되요' with UTF-32 offsets, exactly
+ * like the real CorrectError endpoint. Words in the text ask for trouble:
+ * '느린' answers after 300ms, '서버오류' gets a 500 every time, '한도초과' a 429
+ * the first time. After GET /__limit?1000 only one request a second gets
+ * through, as on Bareun's free plan.
  */
 export function startMockBareun(): Promise<{ port: number; requests: RecordedRequest[]; close: () => void }> {
   const requests: RecordedRequest[] = [];
   let inflight = 0;
   let peak = 0;
+  let refusedOnce = false;
+  let everyMs = 0;
+  let takenAt = 0;
   const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/__peak') {
       res.end(String(peak));
@@ -25,18 +34,48 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
       res.end(JSON.stringify(requests));
       return;
     }
+    if (req.method === 'GET' && req.url?.startsWith('/__limit?')) {
+      everyMs = Number(req.url.split('?')[1]);
+      res.end();
+      return;
+    }
+    const tooSoon = Date.now() - takenAt < everyMs;
+    if (!tooSoon) {
+      takenAt = Date.now();
+    }
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', async () => {
       const body = raw ? JSON.parse(raw) : {};
-      // '느린' makes the answer take 300ms, to see requests overlap.
-      if (String(body.document?.content ?? '').includes('느린')) {
+      const asked = String(body.document?.content ?? '');
+      const firstOver = asked.includes('한도초과') && !refusedOnce;
+      requests.push({
+        path: req.url ?? '',
+        apiKey: req.headers['api-key'] as string | undefined,
+        appId: req.headers['x-bareun-app-id'] as string | undefined,
+        body,
+        refused: tooSoon || firstOver,
+      });
+      if (asked.includes('느린')) {
         inflight++;
         peak = Math.max(peak, inflight);
         await new Promise((r) => setTimeout(r, 300));
         inflight--;
       }
-      requests.push({ path: req.url ?? '', apiKey: req.headers['api-key'] as string | undefined, body });
+      if (asked.includes('서버오류')) {
+        res.statusCode = 500;
+        res.end('internal error');
+        return;
+      }
+      if (tooSoon || firstOver) {
+        res.statusCode = 429;
+        if (firstOver) {
+          refusedOnce = true;
+          res.setHeader('Retry-After', '1');
+        }
+        res.end();
+        return;
+      }
       res.setHeader('Content-Type', 'application/json');
       if (req.url?.includes('CustomDictionary')) {
         res.end(JSON.stringify({ updatedDomainName: body.domain_name }));

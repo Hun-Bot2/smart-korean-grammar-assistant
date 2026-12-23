@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { DictKey, DICT_KEYS } from './customDictionaryMeta';
+import { DictKey, DICT_KEYS } from './core/dictionaryWords';
 
 export type SeveritySetting = 'auto' | 'error' | 'warning' | 'information' | 'hint';
 
@@ -33,7 +33,7 @@ export function getConfig(scope?: vscode.Uri): BkgaConfig {
   return {
     enabled: c.get<boolean>('enabled', true),
     endpoint: c.get<string>('bareun.endpoint', '') ?? '',
-    includePaths: stringArray(c.get('includePaths', ['**/*.md'])),
+    includePaths: stringArray(c.get('includePaths', [])),
     ignoreEnglish: c.get<boolean>('ignoreEnglishInMarkdown', true),
     severity: (['auto', 'error', 'warning', 'information', 'hint'].includes(severity)
       ? severity
@@ -60,19 +60,18 @@ export function getCustomDictionaryConfig(): CustomDictionaryConfig {
   };
 }
 
-/** Write to the same level the user already set the value at, else workspace/global. */
-export function configTarget(section: string, key: string): vscode.ConfigurationTarget {
-  const inspected = vscode.workspace.getConfiguration(section).inspect(key);
-  if (inspected?.workspaceFolderValue !== undefined) {
-    return vscode.ConfigurationTarget.WorkspaceFolder;
-  }
-  if (inspected?.workspaceValue !== undefined) {
-    return vscode.ConfigurationTarget.Workspace;
-  }
-  if (inspected?.globalValue !== undefined) {
-    return vscode.ConfigurationTarget.Global;
-  }
-  return vscode.workspace.workspaceFolders?.length
-    ? vscode.ConfigurationTarget.Workspace
-    : vscode.ConfigurationTarget.Global;
+/**
+ * Write a bkga setting where it is already set, else to the user settings: words
+ * the user ignores or adds are often names, and workspace settings get committed.
+ */
+export async function updateSetting(key: string, value: unknown): Promise<void> {
+  const config = vscode.workspace.getConfiguration('bkga');
+  const at = config.inspect(key);
+  const target =
+    at?.workspaceFolderValue !== undefined
+      ? vscode.ConfigurationTarget.WorkspaceFolder
+      : at?.workspaceValue !== undefined
+        ? vscode.ConfigurationTarget.Workspace
+        : vscode.ConfigurationTarget.Global;
+  await config.update(key, value, target);
 }

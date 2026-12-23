@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { parseCorrectErrorResponse } from '../../src/core/bareunResponse';
+import { parseCorrectErrorResponse, parseUsage } from '../../src/core/bareunResponse';
 
 describe('parseCorrectErrorResponse', () => {
   const text = '🔴 오늘은 안되요';
@@ -66,5 +66,31 @@ describe('parseCorrectErrorResponse', () => {
     const [issue] = parseCorrectErrorResponse(r, text);
     assert.strictEqual(issue.original, '오늘은');
     assert.strictEqual(issue.category, 'TYPO');
+  });
+});
+
+describe('parseUsage', () => {
+  const answer = (quota: object, limits: object = { max_text_length: 5000, rate_limit_per_sec: 1 }) => ({
+    plan: { name: 'Free' },
+    quota: { limit: 20_000, extra: 0, used: 7_000, remaining: 13_000, overage: 0, onetime_balance: 0, ...quota },
+    limits,
+  });
+
+  it('reads what is left of the plan', () => {
+    assert.deepStrictEqual(parseUsage(answer({})), { wordsLeft: 13_000, requestsPerSecond: 1 });
+    assert.deepStrictEqual(parseUsage(answer({ onetime_balance: 5_000 })), { wordsLeft: 18_000, requestsPerSecond: 1 });
+    assert.strictEqual(parseUsage(answer({ remaining: -30 }))?.wordsLeft, 0);
+  });
+
+  it('takes null for a plan without a limit', () => {
+    assert.strictEqual(parseUsage(answer({ limit: null, remaining: null }))?.wordsLeft, Infinity);
+  });
+
+  it('makes nothing up', () => {
+    for (const json of [undefined, null, 'x', [], {}, { quota: 3 }, answer({ remaining: 'many' }), answer({ remaining: null })]) {
+      assert.strictEqual(parseUsage(json), undefined, JSON.stringify(json));
+    }
+    assert.strictEqual(parseUsage(answer({}, { rate_limit_per_sec: 0 }))?.requestsPerSecond, undefined);
+    assert.strictEqual(parseUsage({ quota: answer({}).quota })?.requestsPerSecond, undefined);
   });
 });
