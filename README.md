@@ -72,6 +72,8 @@ BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai
 |---|---|---|
 | `bkga.includePaths` | `[]` | 검사 대상 파일. 비워 두면 지원 문서 모두 |
 | `bkga.ignoreWords` | `[]` | 교정하지 않을 단어 |
+| `bkga.allowJoinedTerms` | `false` | 붙여 쓴 전문 용어를 그대로 둠 (예: 인공지능) |
+| `bkga.allowJoinedAuxiliaryVerbs` | `false` | 붙여 써도 되는 보조 용언을 그대로 둠 (예: 꺼져간다) |
 | `bkga.highlightCategories` | `true` | 오류 유형별 배경색 |
 | `bkga.inlineSuggestions` | `true` | 커서 줄에 수정안 표시 |
 | `bkga.severity` | `auto` | 진단 심각도 |

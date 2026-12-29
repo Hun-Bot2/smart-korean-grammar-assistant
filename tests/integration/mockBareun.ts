@@ -15,7 +15,8 @@ export interface RecordedRequest {
  * like the real CorrectError endpoint. Words in the text ask for trouble:
  * '느린' answers after 300ms, '서버오류' gets a 500 every time, '한도초과' a 429
  * the first time. After GET /__limit?1000 only one request a second gets
- * through, as on Bareun's free plan.
+ * through, as on Bareun's free plan. After GET /__cut?50 only the first 50
+ * characters of a text are read, as Bareun does from 5,000 on.
  */
 export function startMockBareun(): Promise<{ port: number; requests: RecordedRequest[]; close: () => void }> {
   const requests: RecordedRequest[] = [];
@@ -24,6 +25,7 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
   let refusedOnce = false;
   let everyMs = 0;
   let takenAt = 0;
+  let cutAt = Infinity;
   const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/__peak') {
       res.end(String(peak));
@@ -36,6 +38,11 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
     }
     if (req.method === 'GET' && req.url?.startsWith('/__limit?')) {
       everyMs = Number(req.url.split('?')[1]);
+      res.end();
+      return;
+    }
+    if (req.method === 'GET' && req.url?.startsWith('/__cut?')) {
+      cutAt = Number(req.url.split('?')[1]) || Infinity;
       res.end();
       return;
     }
@@ -81,8 +88,10 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
         res.end(JSON.stringify({ updatedDomainName: body.domain_name }));
         return;
       }
-      const content: string = body.document?.content ?? '';
-      const cps = [...content];
+      const all = [...String(body.document?.content ?? '')];
+      const cps = all.slice(0, cutAt);
+      const content = cps.join('');
+      const left = all.length - cps.length;
       const blocks = [];
       for (let i = 0; i + 1 < cps.length; i++) {
         if (cps[i] === '되' && cps[i + 1] === '요') {
@@ -108,6 +117,15 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
         JSON.stringify({
           origin: content,
           revisedBlocks: blocks,
+          ...(left > 0 && {
+            truncation: {
+              originalChars: all.length,
+              processedChars: cps.length,
+              droppedChars: left,
+              droppedBeginOffset: cps.length,
+              message: '앞부분만 처리했습니다.',
+            },
+          }),
           helps: { h1: { id: 'h1', category: 'GRAMMER', comment: "'되어요'의 준말은 '돼요'입니다.", ruleArticle: '한글 맞춤법 제35항' } },
         })
       );

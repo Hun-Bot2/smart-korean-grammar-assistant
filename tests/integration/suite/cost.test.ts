@@ -8,6 +8,7 @@ import {
   piecesOf,
   requests,
   sentDuring,
+  setGlobal,
   sleep,
   waitFor,
   withDictionary,
@@ -83,6 +84,27 @@ describe('what a check costs', () => {
       assert.deepStrictEqual(await sentDuring(check), ['이 문장에는 글다듬이가 들어 있습니다.']);
     });
     assert.deepStrictEqual(await sentDuring(check), [], 'without the dictionary the first answers still hold');
+  });
+
+  it('a spacing option costs the document once, and nothing when it is taken back', async () => {
+    const said = sentences(5, '옵션');
+    await openMarkdown(said.join(' '));
+    const configs = async () => (await requests()).slice(-1)[0].body.config;
+    assert.deepStrictEqual(piecesOf(await sentDuring(check)), [...said].sort());
+    assert.strictEqual(await configs(), undefined, 'without an option the request is as before');
+    try {
+      await setGlobal('allowJoinedTerms', true);
+      assert.deepStrictEqual(piecesOf(await sentDuring(check)), [...said].sort());
+      assert.deepStrictEqual(await configs(), { disable_caret_spacing: true });
+      await setGlobal('allowJoinedAuxiliaryVerbs', true);
+      assert.deepStrictEqual(piecesOf(await sentDuring(check)), [...said].sort());
+      assert.deepStrictEqual(await configs(), { disable_caret_spacing: true, disable_vx_spacing: true });
+      assert.deepStrictEqual(await sentDuring(check), []);
+    } finally {
+      await setGlobal('allowJoinedAuxiliaryVerbs', undefined);
+      await setGlobal('allowJoinedTerms', undefined);
+    }
+    assert.deepStrictEqual(await sentDuring(check), [], 'the first answers still hold');
   });
 
   it('more than 5,000 words are sent only after a yes', async () => {

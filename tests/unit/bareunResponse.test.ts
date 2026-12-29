@@ -1,5 +1,28 @@
 import * as assert from 'assert';
-import { parseCorrectErrorResponse, parseUsage } from '../../src/core/bareunResponse';
+import { parseCorrectErrorResponse, parseReadTo, parseUsage } from '../../src/core/bareunResponse';
+
+describe('parseReadTo', () => {
+  const text = '🔴 오늘은 안되요';
+
+  it('is the whole text unless Bareun says otherwise', () => {
+    for (const json of [{}, null, { truncation: null }, { truncation: 'x' }]) {
+      assert.strictEqual(parseReadTo(json, text), text.length);
+    }
+  });
+
+  it('is where Bareun stopped, in UTF-16', () => {
+    assert.strictEqual(text.slice(0, parseReadTo({ truncation: { droppedBeginOffset: 5, processedChars: 5 } }, text)), '🔴 오늘은');
+    assert.strictEqual(parseReadTo({ truncation: { dropped_begin_offset: '5' } }, text), 6);
+    assert.strictEqual(parseReadTo({ truncation: { processed_chars: 5 } }, text), 6);
+  });
+
+  it('is nothing if the numbers are missing or make no sense', () => {
+    for (const truncation of [{}, { droppedBeginOffset: -3 }, { droppedBeginOffset: 'x' }, { processedChars: NaN }]) {
+      assert.strictEqual(parseReadTo({ truncation }, text), 0);
+    }
+    assert.strictEqual(parseReadTo({ truncation: { droppedBeginOffset: 1e9 } }, text), text.length);
+  });
+});
 
 describe('parseCorrectErrorResponse', () => {
   const text = '🔴 오늘은 안되요';

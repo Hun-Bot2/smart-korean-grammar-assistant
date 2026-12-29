@@ -22,8 +22,9 @@
     "typecheck": "tsc -p ./ --noEmit && tsc -p tsconfig.test.json && tsc -p tsconfig.integration.json --noEmit",
     "test": "mocha",
     "check": "npm run typecheck && npm test",
+    "audit": "node scripts/audit.js && npm audit signatures",
     "test:integration": "npm run compile && tsc -p tsconfig.integration.json && node out-test/integration/runTest.js",
-    "package": "npx --yes @vscode/vsce@4.1.1 package --no-dependencies",
+    "package": "vsce package --no-dependencies",
     "publish": "vsce publish"
   },
   "author": {
@@ -35,6 +36,7 @@
     "@types/node": "^18.19.0",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "4.1.1",
     "mocha": "^11.8.2",
     "ts-node": "^10.9.1",
     "typescript": "^5.0.0"
@@ -136,6 +138,18 @@
           "default": true,
           "order": 41,
           "description": "영어 단어를 바꾸는 교정은 표시하지 않고, 한글이 없는 문장은 바른AI로 보내지 않습니다."
+        },
+        "bkga.allowJoinedTerms": {
+          "type": "boolean",
+          "default": false,
+          "order": 42,
+          "markdownDescription": "붙여 쓴 전문 용어를 고치지 않습니다 (예: `인공지능`). 바꾼 뒤 첫 검사에서는 문서 전체를 다시 보냅니다."
+        },
+        "bkga.allowJoinedAuxiliaryVerbs": {
+          "type": "boolean",
+          "default": false,
+          "order": 43,
+          "markdownDescription": "붙여 써도 되는 보조 용언을 고치지 않습니다 (예: `꺼져간다`). `듣고싶었다`처럼 띄어 써야 하는 말은 계속 고칩니다. 바꾼 뒤 첫 검사에서는 문서 전체를 다시 보냅니다."
         },
         "bkga.maxDocumentLength": {
           "type": "number",

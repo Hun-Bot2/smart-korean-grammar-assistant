@@ -9,6 +9,7 @@ BKGA는 Markdown, MDX, 텍스트 문서의 한국어를 바른AI API로 검사�
 | `npm ci --ignore-scripts` | 설치 (Node 22 이상) |
 | `npm run check` | 타입 검사와 단위 테스트. 모든 변경 뒤에 실행합니다 |
 | `npm run test:integration` | 실제 VS Code와 가짜 바른AI 서버로 통합 테스트. `src/`를 바꾸면 실행합니다 |
+| `npm run audit` | 설치한 패키지의 알려진 취약점과 서명 확인. 패키지를 바꾸면 실행합니다 |
 | `npx mocha -g "이름"` | 단위 테스트 일부만 실행 |
 | `npm run package` | `.vsix` 생성 |
 

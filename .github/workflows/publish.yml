@@ -1,0 +1,90 @@
+name: Publish
+
+# Puts a tagged version on the Marketplace. No token is stored anywhere: GitHub
+# vouches for this workflow, and the Marketplace lends it a key for 15 minutes.
+#
+# A tag brings its own copy of this file, so nothing in here can keep a bad tag
+# out. The environment `marketplace` does (approval, only v* tags), together with
+# the Trusted Publishing policy that names it. Both are set up as in docs/security.md.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  # Runs the code of the repository and its tools, without any right to publish.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is this version, and main has it
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v$(node -p 'require("./package.json").version')"
+          git merge-base --is-ancestor HEAD origin/main
+      # No cache: other workflows can write to it.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run audit
+      - run: npm run package -- -o bkga.vsix
+      - name: Only what belongs in it is in it
+        run: |
+          unzip -Z1 bkga.vsix > files.txt
+          if grep -vE '^(\[Content_Types\]\.xml|extension\.vsixmanifest|extension/(package\.json|readme\.md|changelog\.md|LICENSE\.txt|out/[A-Za-z/]+\.js|media/[A-Za-z0-9_./-]+))$' files.txt; then
+            exit 1
+          fi
+      - name: What there is to approve
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo "### $TAG"
+            echo "- commit \`$(git rev-parse HEAD)\`"
+            echo "- sha256 \`$(sha256sum bkga.vsix | cut -d ' ' -f 1)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: bkga.vsix
+          if-no-files-found: error
+
+  # May publish, so it runs nothing but vsce, in the version of package-lock.json.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      # Fails if the file is not the one that was built.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
+      - run: npm run publish -- --oidc --packagePath bkga.vsix

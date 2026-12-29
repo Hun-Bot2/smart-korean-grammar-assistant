@@ -9,14 +9,18 @@ const failure = (kind: BareunErrorKind, status?: number, retryAfterMs?: number) 
 
 const sentences = (n: number) => [...Array(n).keys()].map((i) => `${i}번째 문장은 조금 길게 적는다.`);
 
-function run(texts: string[], send: (content: string) => Promise<any[]>, signal = new AbortController().signal) {
+/** `send` returns what was found, or how far a text was read that was cut off. */
+function run(texts: string[], send: (content: string) => Promise<any[] | number>, signal = new AbortController().signal) {
   const answered: number[] = [];
   const progress: string[] = [];
   const outcome = runCheck({
     texts,
     signal,
     pace: new Pace(),
-    send,
+    send: async (content) => {
+      const answer = await send(content);
+      return typeof answer === 'number' ? { issues: [], readTo: answer } : { issues: answer, readTo: content.length };
+    },
     onAnswer: (index) => answered.push(index),
     onProgress: (done, total) => progress.push(`${done}/${total}`),
   });
@@ -73,6 +77,37 @@ describe('runCheck', () => {
     assert.deepStrictEqual((await outcome).unanswered, [2]);
     assert.strictEqual((await outcome).error, undefined);
     assert.deepStrictEqual(answered.sort(), [0, 1, 3]);
+  });
+
+  it('sends again what was cut off, and never takes it for answered', async () => {
+    const limit = 300;
+    const texts = sentences(200);
+    const read: string[] = [];
+    const { outcome, answered } = run(texts, async (content) => {
+      read.push(...content.slice(0, limit).split('\n\n'));
+      return Math.min(content.length, limit);
+    });
+    const { unanswered, error, requests } = await outcome;
+    assert.deepStrictEqual([unanswered, error], [[], undefined]);
+    assert.strictEqual(answered.length, 200, 'each is answered once');
+    assert.ok(texts.every((text) => read.includes(text)), 'each was read to its end');
+    assert.ok(requests < 40, `${requests} requests`);
+  });
+
+  it('reports a text that is cut off even alone', async () => {
+    const texts = ['하나', '아주 긴 글'.repeat(20), '셋'];
+    const { outcome, answered } = run(texts, async (content) => Math.min(content.length, 50));
+    assert.deepStrictEqual((await outcome).unanswered, [1]);
+    assert.strictEqual((await outcome).error, undefined);
+    assert.deepStrictEqual(answered.sort(), [0, 2]);
+  });
+
+  it('stops asking a server that reads nothing', async () => {
+    const { outcome, answered } = run(sentences(500), async () => 0);
+    const { requests, error } = await outcome;
+    assert.strictEqual(error?.kind, 'truncated');
+    assert.ok(requests <= 2 * PARALLEL_REQUESTS, `${requests} requests`);
+    assert.deepStrictEqual(answered, []);
   });
 
   it('stops asking a server that only fails', async () => {

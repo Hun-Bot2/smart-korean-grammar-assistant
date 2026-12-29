@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { Credentials } from '../bareun/credentials';
-import { BkgaConfig, getConfig } from '../config';
+import { BkgaConfig, getConfig, RevisionOption } from '../config';
 import { DEFAULT_BAREUN_REVISION_ENDPOINT, MAX_UNIT_CHARS } from '../constants';
 import { BareunError, describeError } from '../core/bareunError';
 import { Issue } from '../core/bareunResponse';
@@ -34,7 +34,7 @@ interface Piece extends Span {
   text: string;
 }
 
-/** Stored results as one check sees them: for its server and its dictionary. */
+/** Stored results as one check sees them: for its server, its options and its dictionary. */
 interface Memory {
   get(text: string): Issue[] | undefined;
   set(text: string, issues: readonly Issue[]): void;
@@ -120,13 +120,18 @@ export class Checker implements vscode.Disposable {
     }
   }
 
-  private memoryFor(endpoint: string, dictionary: DictionaryInUse | undefined): Memory {
-    // What an answer depends on besides the text: the dictionary, but only where
-    // one of its words occurs. So a new word costs the sentences it is in.
+  private memoryFor(
+    endpoint: string,
+    options: readonly RevisionOption[],
+    dictionary: DictionaryInUse | undefined
+  ): Memory {
+    // What an answer depends on besides the text: the options, and the dictionary,
+    // but only where one of its words occurs. So a new word costs the sentences it is in.
+    // The + keeps an option apart from a dictionary of that name, which cannot have one.
     const scope = (text: string) => {
       const words = tracesIn(text, dictionary?.traces ?? []);
       const about = words.length > 0 ? [dictionary!.name, dictionary!.synced, ...words] : [];
-      return [endpoint, ...about].join('\u0000');
+      return [endpoint, ...options.map((option) => `+${option}`), ...about].join('\u0000');
     };
     return {
       get: (text) => this.results.get(scope(text), text),
@@ -202,7 +207,7 @@ export class Checker implements vscode.Disposable {
     // From here until the run is registered nothing is awaited: every offset
     // belongs to this version, and two checks cannot send the same text.
     const dictionary = this.dictionary.inUse();
-    const memory = this.memoryFor(endpoint.url, dictionary);
+    const memory = this.memoryFor(endpoint.url, config.options, dictionary);
     const { version, seg, pieces, found, ...look } = this.lookUp(doc, memory, config);
     const area = within ? { start: doc.offsetAt(within.start), end: doc.offsetAt(within.end) } : undefined;
     const isWanted = (places: Piece[]) => !area || places.some((p) => intersectsAny(p.start, p.end, [area]));
@@ -231,6 +236,7 @@ export class Checker implements vscode.Disposable {
       endpoint: endpoint.url,
       apiKey: apiKey ?? '',
       dictionary: dictionary?.name,
+      options: config.options,
       texts,
       controller: run.controller,
       onAnswer: (index, issues) => {

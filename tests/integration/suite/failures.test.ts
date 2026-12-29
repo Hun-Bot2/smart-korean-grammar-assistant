@@ -63,6 +63,24 @@ describe('when Bareun is in trouble', () => {
     assert.deepStrictEqual(flagged(doc), ['되요']);
   });
 
+  it('checks to the end what Bareun cuts off', async () => {
+    await fetch(`${mockUrl}/__cut?100`);
+    try {
+      const said = [...Array(30).keys()].map((n) => `${n}번 잘리는 문장을 여기에 적으면 되요.`);
+      const long = `끝이 잘리는 ${'아주 '.repeat(35)}긴 문장도 되요.`;
+      const doc = await openMarkdown([...said, long].join('\n\n'));
+      const shown = await messagesDuring(check);
+      assert.strictEqual(flagged(doc).length, said.length);
+      assert.ok(shown.length === 1 && shown[0].includes('문장 1개'), shown.join('\n'));
+      // What was not read must not be remembered as free of mistakes.
+      await fetch(`${mockUrl}/__cut?0`);
+      assert.deepStrictEqual(await sentDuring(check), [long]);
+      assert.strictEqual(flagged(doc).length, said.length + 1);
+    } finally {
+      await fetch(`${mockUrl}/__cut?0`);
+    }
+  });
+
   it('reports a failure every time, with a code and no address', async () => {
     const config = vscode.workspace.getConfiguration('bkga');
     const original = config.get('bareun.endpoint');

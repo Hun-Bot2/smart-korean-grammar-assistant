@@ -1,6 +1,6 @@
 import { PARALLEL_REQUESTS } from '../constants';
 import { BareunError } from './bareunError';
-import { Issue } from './bareunResponse';
+import { Answer, Issue } from './bareunResponse';
 import { BATCH_SEPARATOR, countChars, joinTexts, splitIssues } from './batch';
 import { Pace } from './pace';
 
@@ -10,7 +10,7 @@ export interface CheckRun {
   /** Once it fires nothing more leaves, and the outcome comes at once. */
   signal: AbortSignal;
   pace: Pace;
-  send(content: string): Promise<Issue[]>;
+  send(content: string): Promise<Answer>;
   /**
    * Bareun's answer for texts[index], as soon as it arrives. After a stop, what
    * was already on its way still arrives here: it is paid for.
@@ -35,9 +35,12 @@ const MAX_FAILURES_IN_ROW = PARALLEL_REQUESTS;
 
 /**
  * Send texts to Bareun in small requests side by side.
- * - A request that times out or gets a 5xx is retried as two halves; a single
- *   text that still fails is reported as unanswered.
+ * - A request that times out, gets a 5xx or is cut off within its first text is
+ *   retried as two halves; a single text that still fails is reported as
+ *   unanswered.
  * - A request that gets a 429 is sent again, at the pace that leads to.
+ * - Texts Bareun cut off are sent again in smaller requests. They are never
+ *   taken for answered: they would be remembered as free of mistakes.
  * - Whatever was answered before a failure or a stop counts.
  */
 export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
@@ -50,11 +53,13 @@ export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
   const flying = new Set<Promise<void>>();
   let requests = 0;
   let failuresInRow = 0;
+  /** As much as Bareun has read of a request that it cut. */
+  let mostRead = Infinity;
   let failure: { error: unknown } | undefined;
 
   /** The next texts to travel together: at least one, however long it is. */
   const take = (): number[] => {
-    const limit = pace.sizeFor(chars);
+    const limit = Math.min(pace.sizeFor(chars), mostRead);
     let n = 1;
     let length = texts[waiting[0]].length;
     while (n < waiting.length && (length += BATCH_SEPARATOR.length + texts[waiting[n]].length) <= limit) {
@@ -67,14 +72,24 @@ export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
     const batch = joinTexts(indexes.map((i) => texts[i]));
     requests++;
     try {
-      const issues = await run.send(batch.content);
-      failuresInRow = 0;
+      const { issues, readTo } = await run.send(batch.content);
       pace.answered(leftAt, batch.content.length);
+      const cutOff = indexes.filter((_, n) => batch.parts[n].end > readTo);
+      if (cutOff.length === indexes.length) {
+        throw new BareunError('바른AI가 글을 끝까지 검사하지 않았습니다.', 'truncated');
+      }
+      failuresInRow = 0;
       splitIssues(batch, issues).forEach((found, n) => {
-        unanswered.delete(indexes[n]);
-        run.onAnswer(indexes[n], found);
+        if (!cutOff.includes(indexes[n])) {
+          unanswered.delete(indexes[n]);
+          run.onAnswer(indexes[n], found);
+        }
       });
       run.onProgress(texts.length - unanswered.size, texts.length);
+      if (cutOff.length > 0) {
+        mostRead = Math.min(mostRead, readTo);
+        waiting.unshift(...cutOff);
+      }
     } catch (error) {
       if (error instanceof BareunError && error.kind === 'timeout') {
         pace.answered(leftAt, batch.content.length);
@@ -125,4 +140,5 @@ export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
 }
 
 const isOverload = (error: unknown): boolean =>
-  error instanceof BareunError && (error.kind === 'timeout' || (error.kind === 'http' && (error.status ?? 0) >= 500));
+  error instanceof BareunError &&
+  (['timeout', 'truncated'].includes(error.kind) || (error.kind === 'http' && (error.status ?? 0) >= 500));
