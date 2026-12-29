@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -43,6 +44,69 @@ describe('architecture', () => {
 
   it('there are no runtime dependencies', () => {
     assert.strictEqual(pkg.dependencies, undefined);
+  });
+
+  it('every package comes from npm, with a checksum', () => {
+    const packages = Object.entries<Record<string, string>>(JSON.parse(read('package-lock.json')).packages).slice(1);
+    assert.ok(packages.length > 50, `${packages.length} packages`);
+    for (const [name, { resolved, integrity }] of packages) {
+      assert.match(resolved ?? '', /^https:\/\/registry\.npmjs\.org\//, name);
+      assert.match(integrity ?? '', /^sha512-/, name);
+    }
+  });
+
+  it('no file holds characters that nobody can see', () => {
+    // Malware hides in them (GlassWorm), and code can read differently from what
+    // it does (Trojan Source). Code that needs one writes it as an escape.
+    const unseen = /[\p{Default_Ignorable_Code_Point}\p{Private_Use}]|[^\P{Control}\t\n\r]/u;
+    const files = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
+      .split('\0')
+      .filter((f) => f && !/\.(?:png|gif|jpe?g|webp|ico|mp4|mov)$/.test(f) && fs.existsSync(path.join(root, f)));
+    assert.ok(files.includes('package-lock.json') && files.length > 50, `${files.length} files`);
+    for (const file of files) {
+      read(file)
+        .split('\n')
+        .forEach((line, i) => {
+          const code = unseen.exec(line)?.[0].codePointAt(0)?.toString(16);
+          assert.ok(!code, `${file}:${i + 1} holds U+${code}`);
+        });
+    }
+  });
+});
+
+describe('workflows', () => {
+  const workflows = filesIn('.github/workflows');
+
+  it('use actions by commit, because a tag can be moved', () => {
+    for (const file of workflows) {
+      for (const [, action] of read(file).matchAll(/\buses:\s*(\S+)/g)) {
+        assert.match(action, /^[\w./-]+@[0-9a-f]{40}$/, file);
+      }
+    }
+  });
+
+  it('hold no secret and only the rights they need', () => {
+    for (const file of workflows) {
+      const text = read(file);
+      assert.ok(!/\bsecrets\.|\bpull_request_target\b|\bworkflow_run\b|write-all/.test(text), file);
+      const rights = [...text.matchAll(/^ *([\w-]+): write\b/gm)].map((m) => m[1]);
+      assert.deepStrictEqual(rights, file.endsWith('/publish.yml') ? ['id-token'] : [], file);
+    }
+  });
+
+  it('put no name from outside into a script', () => {
+    // A branch or tag can be called `$(…)`: it has to come in through env.
+    for (const file of workflows) {
+      for (const [script] of read(file).matchAll(/^( *)(?:- )?run:.*\n(?:\1 {2,}(?!- |\w+:).*\n)*/gm)) {
+        assert.ok(!script.includes('${{'), `${file}: ${script}`);
+      }
+    }
+  });
+
+  it('publish only from the environment that asks for approval', () => {
+    const [build, publish] = read('.github/workflows/publish.yml').split(/^ {2}publish:$/m);
+    assert.ok(!build.includes('id-token'));
+    assert.match(publish, /^ {4}environment: marketplace$/m);
   });
 });
 

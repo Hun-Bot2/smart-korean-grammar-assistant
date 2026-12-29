@@ -47,10 +47,29 @@
 | 오류 메시지에 키나 경로가 섞임 | 오류의 종류와 코드만 기록 | `src/core/bareunError.ts` |
 | 문서나 응답에 심은 링크와 HTML이 실행됨 | 모든 글자를 이스케이프, 호버에서 실행할 수 있는 명령을 목록으로 제한, 웹뷰 스크립트 금지 | `src/core/escape.ts`, `src/ui/hover.ts`, `src/dictionary/panel.ts` |
 | 특이한 문서가 VS Code를 멈추게 함 | 정규식 처리 시간을 단위 테스트로 확인 | `tests/unit/markdown.test.ts`, `tests/unit/mdx.test.ts` |
-| 설치한 패키지가 악성 코드를 실행함 | 런타임 의존성 없음, 설치 스크립트 차단, CI 액션을 커밋 해시로 고정 | `package.json`, `.github/workflows/ci.yml` |
+| 설치한 패키지가 악성 코드를 실행함 | 런타임 의존성 없음, 설치 스크립트 차단, CI 액션을 커밋 해시로 고정 | `package.json`, `.github/workflows/` |
+| 개발 도구에서 취약점이 새로 발견됨 | PR, 매주 월요일, 배포할 때마다 확인. 심각한 것은 이유를 적어 허용하기 전까지 실패 | `scripts/audit.js`, `.github/workflows/audit.yml` |
+| 설치한 패키지가 바꿔치기됨 | npm에서 온 것인지, 체크섬이 있는지 단위 테스트로 확인하고 npm 서명을 검사 | `tests/unit/architecture.test.ts`, `package.json`의 `audit` |
+| 배포 토큰이 새어 가짜 업데이트가 올라감 | GitHub에 토큰을 저장하지 않음. 배포할 때 15분짜리 권한을 받고, 그 작업에서는 배포 도구만 실행 | `.github/workflows/publish.yml` |
+| 보이지 않는 글자로 악성 코드를 숨김 | 저장소의 모든 텍스트 파일을 단위 테스트로 확인 | `tests/unit/architecture.test.ts` |
+
+## 배포 설정
+
+`v`로 시작하는 태그를 올리면 `.github/workflows/publish.yml`이 확장을 만들고, 승인을 받은 뒤 Marketplace에 올립니다. 워크플로 파일은 태그마다 따로 있어 고쳐 쓸 수 있으므로, 실제로 막는 것은 저장소 밖의 아래 설정입니다. **첫 태그를 올리기 전에 순서대로 설정합니다.**
+
+| 순서 | 위치 | 설정 |
+|---|---|---|
+| 1 | GitHub 저장소 > Settings > Environments | `marketplace` 환경을 만들고 Required reviewers에 본인을 지정 |
+| 2 | 같은 화면의 Deployment branches and tags | 태그 규칙 `v*`만 허용 |
+| 3 | [Marketplace 게시자 페이지](https://marketplace.visualstudio.com/manage) > Trusted Publishing | 저장소 `Hun-Bot2/smart-korean-grammar-assistant`, 워크플로 `publish.yml`, 환경 `marketplace` |
+| 4 | 첫 배포가 끝난 뒤 | 쓰던 배포 토큰을 Azure DevOps에서 폐기하고 `vsce logout Hun-Bot` 실행 |
+
+- 환경을 먼저 만들지 않으면 GitHub가 승인 없는 환경을 자동으로 만듭니다.
+- Trusted Publishing에 환경 이름을 넣지 않으면 승인 없이도 배포할 수 있습니다.
 
 ## 남는 위험
 
 - 바른AI로 보낸 글의 보관과 이용은 [바른AI 서비스 약관](https://bareun.ai/service)을 따릅니다.
 - `results-v2.json`에는 문장의 해시가 있습니다. 같은 문장을 가진 사람은 그 문장을 검사했는지 알 수 있습니다.
+- GitHub나 Marketplace 계정을 빼앗기면 가짜 업데이트를 막지 못합니다. 두 계정 모두 2단계 인증을 켭니다.
 - 이전 버전의 문제와 할 일은 [SECURITY.md](../SECURITY.md#지원-버전)에 있습니다.

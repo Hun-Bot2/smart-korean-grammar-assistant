@@ -22,8 +22,9 @@
     "typecheck": "tsc -p ./ --noEmit && tsc -p tsconfig.test.json && tsc -p tsconfig.integration.json --noEmit",
     "test": "mocha",
     "check": "npm run typecheck && npm test",
+    "audit": "node scripts/audit.js && npm audit signatures",
     "test:integration": "npm run compile && tsc -p tsconfig.integration.json && node out-test/integration/runTest.js",
-    "package": "npx --yes @vscode/vsce@4.1.1 package --no-dependencies",
+    "package": "vsce package --no-dependencies",
     "publish": "vsce publish"
   },
   "author": {
@@ -35,6 +36,7 @@
     "@types/node": "^18.19.0",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "4.1.1",
     "mocha": "^11.8.2",
     "ts-node": "^10.9.1",
     "typescript": "^5.0.0"

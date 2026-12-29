@@ -28,7 +28,6 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check
-      - run: npm audit --omit=dev --audit-level=high
       - run: npm run package -- -o bkga.vsix
 
   # The same tests in a real VS Code: the oldest one supported and the current one.
