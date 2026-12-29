@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { correctError, fetchUsage } from '../bareun/client';
+import { RevisionOption } from '../config';
 import { BareunError, describeError, wasTurnedAway } from '../core/bareunError';
 import { Issue } from '../core/bareunResponse';
 import { countChars, countWords } from '../core/batch';
@@ -17,6 +18,7 @@ export interface SendJob {
   apiKey: string;
   /** Name of the user's dictionary at Bareun, if it is on. */
   dictionary?: string;
+  options: readonly RevisionOption[];
   /** What to send, most urgent first. */
   texts: readonly string[];
   /** Fires when the user stops the check, here or elsewhere. */
@@ -56,7 +58,7 @@ export class Sender {
         let billed = words;
         sent += words;
         try {
-          return await correctError(job.endpoint, job.apiKey, content, job.dictionary);
+          return await correctError(job.endpoint, job.apiKey, content, job);
         } catch (err) {
           if (wasTurnedAway(err)) {
             billed = 0;

@@ -55,7 +55,7 @@ export async function checkNow(
   switch (state.status) {
     case 'ok':
       if (unanswered > 0) {
-        notify('warning', `바른AI가 응답하지 않아 문장 ${count(unanswered)}개를 검사하지 못했습니다.`, { '다시 검사': again });
+        notify('warning', `바른AI의 답을 받지 못해 문장 ${count(unanswered)}개를 검사하지 못했습니다.`, { '다시 검사': again });
       }
       return state;
     case 'noKey':

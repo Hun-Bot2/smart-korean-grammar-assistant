@@ -24,7 +24,7 @@ interface Entry {
  * With bkga.rememberResults they are also kept in VS Code's extension storage
  * on this computer, so a restart does not re-send unchanged text.
  *
- * `scope`: what else the answer depends on (endpoint, dictionary, its words in the text).
+ * `scope`: what else the answer depends on (endpoint, options, dictionary, its words in the text).
  */
 export class ResultStore implements vscode.Disposable {
   private readonly entries = new LruCache<string, Entry>(CAPACITY);

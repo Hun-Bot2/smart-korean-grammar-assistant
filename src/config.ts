@@ -3,11 +3,15 @@ import { DictKey, DICT_KEYS } from './core/dictionaryWords';
 
 export type SeveritySetting = 'auto' | 'error' | 'warning' | 'information' | 'hint';
 
+/** What Bareun can be told to leave alone, by its own names (docs/bareun-api.md). */
+export type RevisionOption = 'disable_caret_spacing' | 'disable_vx_spacing';
+
 export interface BkgaConfig {
   enabled: boolean;
   endpoint: string;
   includePaths: string[];
   ignoreEnglish: boolean;
+  options: RevisionOption[];
   severity: SeveritySetting;
   ignoreWords: string[];
   maxDocumentLength: number;
@@ -30,11 +34,19 @@ function stringArray(value: unknown): string[] {
 export function getConfig(scope?: vscode.Uri): BkgaConfig {
   const c = vscode.workspace.getConfiguration('bkga', scope);
   const severity = c.get<string>('severity', 'auto');
+  const options: RevisionOption[] = [];
+  if (c.get<boolean>('allowJoinedTerms', false)) {
+    options.push('disable_caret_spacing');
+  }
+  if (c.get<boolean>('allowJoinedAuxiliaryVerbs', false)) {
+    options.push('disable_vx_spacing');
+  }
   return {
     enabled: c.get<boolean>('enabled', true),
     endpoint: c.get<string>('bareun.endpoint', '') ?? '',
     includePaths: stringArray(c.get('includePaths', [])),
     ignoreEnglish: c.get<boolean>('ignoreEnglishInMarkdown', true),
+    options,
     severity: (['auto', 'error', 'warning', 'information', 'hint'].includes(severity)
       ? severity
       : 'auto') as SeveritySetting,

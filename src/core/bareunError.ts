@@ -7,6 +7,7 @@ export type BareunErrorKind =
   | 'timeout'
   | 'aborted'
   | 'parse'
+  | 'truncated'
   | 'endpoint'
   | 'internal';
 

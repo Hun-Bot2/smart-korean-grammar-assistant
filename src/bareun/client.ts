@@ -1,6 +1,7 @@
+import { RevisionOption } from '../config';
 import { BAREUN_APP_ID, REQUEST_TIMEOUT_MS } from '../constants';
 import { BareunError, errorCode } from '../core/bareunError';
-import { Issue, parseCorrectErrorResponse, parseUsage, Usage } from '../core/bareunResponse';
+import { Answer, parseCorrectErrorResponse, parseReadTo, parseUsage, Usage } from '../core/bareunResponse';
 import { log } from '../logger';
 
 /** The only file that talks to the network. */
@@ -147,14 +148,19 @@ export async function correctError(
   endpoint: string,
   apiKey: string,
   text: string,
-  dictionary?: string
-): Promise<Issue[]> {
+  { dictionary, options = [] }: { dictionary?: string; options?: readonly RevisionOption[] } = {}
+): Promise<Answer> {
   const json = await requestJson(endpoint, apiKey, {
     document: { content: text, language: 'ko-KR' },
     encoding_type: 'UTF32',
     ...(dictionary ? { custom_dict_names: [dictionary] } : {}),
+    ...(options.length > 0 ? { config: Object.fromEntries(options.map((option) => [option, true])) } : {}),
   });
-  return parseCorrectErrorResponse(json, text);
+  const readTo = parseReadTo(json, text);
+  if (readTo < text.length) {
+    log.warn(`바른AI가 ${text.length}자 중 앞 ${readTo}자만 검사했습니다.`);
+  }
+  return { issues: parseCorrectErrorResponse(json, text), readTo };
 }
 
 /** What the plan still allows; costs no words. Undefined for a server of one's own, which has no plan. */

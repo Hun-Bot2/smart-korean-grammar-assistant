@@ -12,7 +12,7 @@
 ## 요금과 제한
 
 - 교정으로 보낸 **어절 수**만큼 사용량이 줄어듭니다. 요청 횟수는 요금과 관계없습니다. ([요금 안내](https://bareun.ai/product/billing-guide))
-- 교정 요청 하나는 5,000자까지 처리합니다. 넘는 부분은 오류 없이 버려집니다. BKGA는 1,000자 이하로 나눠 보냅니다.
+- 교정 요청 하나는 5,000자까지 처리합니다. 이 한도는 바뀔 수 있습니다. 넘는 부분은 오류 없이 버려지고, 응답의 [`truncation`](#잘린-응답)에만 표시됩니다. BKGA는 1,000자 이하로 나눠 보냅니다.
 - 무료 요금제는 1초에 요청 하나만 받습니다.
 
 ## 교정
@@ -23,9 +23,17 @@
 {
   "document": { "content": "이렇게 하면 되요.", "language": "ko-KR" },
   "encoding_type": "UTF32",
-  "custom_dict_names": ["my-dictionary"]
+  "custom_dict_names": ["my-dictionary"],
+  "config": { "disable_caret_spacing": true, "disable_vx_spacing": true }
 }
 ```
+
+`config`에는 사용자가 켠 설정만 넣습니다. 켠 설정이 없으면 `config`를 보내지 않습니다.
+
+| BKGA 설정 | `config` | 그대로 두는 말 |
+|---|---|---|
+| `bkga.allowJoinedTerms` | `disable_caret_spacing` | 붙여 쓴 전문 용어 (인공지능) |
+| `bkga.allowJoinedAuxiliaryVerbs` | `disable_vx_spacing` | "-아/-어" 뒤에 붙여 쓴 보조 용언 (꺼져간다) |
 
 ```json
 {
@@ -49,6 +57,16 @@
 - 위치가 범위를 벗어나거나 `origin.content`가 원문과 다르면 그 항목을 버립니다.
 - `GRAMMER`는 바른AI가 쓰는 철자입니다. 분류 목록은 `src/core/categories.ts`에 있습니다.
 - 응답 시간은 글자 수보다 오류 개수에 따라 늘어납니다. 그래서 문서를 작은 요청으로 나눠 동시에 보냅니다.
+
+### 잘린 응답
+
+```json
+{ "truncation": { "originalChars": 6200, "processedChars": 4991, "droppedChars": 1209, "droppedBeginOffset": 4991 } }
+```
+
+- `droppedBeginOffset` 뒤의 글은 검사하지 않은 글입니다. BKGA는 그 앞에서 끝난 문장의 결과만 저장하고, 나머지는 더 작은 요청으로 다시 보냅니다.
+- 잘리지 않은 응답에는 `truncation`이 없습니다.
+- 버린 글자가 사용량에 들어가는지는 공식 문서에 없습니다. BKGA는 들어가는 것으로 셉니다.
 
 ## 사용량 조회
 

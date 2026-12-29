@@ -112,7 +112,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (e.affectsConfiguration('bkga.customDictionary')) {
         CustomDictionaryPanel.refresh();
       }
-      // Endpoint and dictionary are part of every stored result's key, so only
+      // Endpoint, options and dictionary are part of every stored result's key, so only
       // filters and looks are applied again: no network.
       for (const doc of vscode.workspace.textDocuments) {
         documents.refresh(doc);

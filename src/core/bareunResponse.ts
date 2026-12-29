@@ -22,6 +22,13 @@ export interface Issue {
   pos?: string;
 }
 
+/** What Bareun said about a text, and how much of it that is about. */
+export interface Answer {
+  issues: Issue[];
+  /** End of what Bareun read, in UTF-16 code units. */
+  readTo: number;
+}
+
 const MAX_SUGGESTIONS = 5;
 const MAX_STRING = 2000;
 
@@ -78,6 +85,21 @@ export function parseUsage(json: unknown): Usage | undefined {
     wordsLeft: Math.max(0, left) + Math.max(0, num(quota.onetime_balance) ?? 0),
     requestsPerSecond: (isObj(limits) && num(limits.rate_limit_per_sec)) || undefined,
   };
+}
+
+/**
+ * Bareun drops the end of a text that is too long for it. That is no error: the
+ * answer looks like one without mistakes, and only this field tells.
+ */
+export function parseReadTo(json: unknown, requestText: string): number {
+  const cut = isObj(json) ? json.truncation : undefined;
+  if (!isObj(cut)) {
+    return requestText.length;
+  }
+  // JSON made from protobuf leaves out a zero: no number means nothing was read.
+  const codePoints =
+    num(pick(cut, 'droppedBeginOffset', 'dropped_begin_offset')) ?? num(pick(cut, 'processedChars', 'processed_chars')) ?? 0;
+  return codePointToUtf16Mapper(requestText)(codePoints);
 }
 
 /**
