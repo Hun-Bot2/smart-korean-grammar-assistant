@@ -57,12 +57,13 @@ BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai
 
 ## 데이터 처리 및 보안
 
-- **전송:** 명령 실행 시 결과가 없는 문장만 `api.bareun.ai`로 보냅니다. 코드 블록, front matter, 수식, HTML 주석, MDX의 코드, 한글이 없는 문장, `bkga.includePaths` 밖의 파일은 보내지 않습니다.
-- **가림:** 인라인 코드, 링크 주소, 이메일, 전화번호, 주민등록번호, 카드번호, 비밀번호, 토큰은 `x`와 `0`으로 바꿔 보냅니다. 문장 속 이름과 집 주소는 가리지 못합니다.
-- **API 키:** VS Code SecretStorage(OS 키체인)에 저장하며 `settings.json`에 남기지 않습니다. 바른AI(`api.bareun.ai`, 사용량 조회는 `bareun.ai`)로만 보냅니다.
-- **엔드포인트:** 사용자 설정에서만 바꿀 수 있고 HTTPS만 허용합니다.
-- **검사 결과:** 로컬 확장 저장소에 암호화해 보관합니다. **BKGA: 저장된 검사 결과 지우기**로 지우거나 `bkga.rememberResults`를 끌 수 있습니다.
-- **로그:** 문서 내용, API 키, 응답 본문을 기록하지 않습니다.
+- **명령 실행 시에만 전송:** 문서를 열거나 입력·저장하는 동안에는 아무것도 보내지 않습니다. 단축키나 명령으로 검사를 실행했을 때만, 저장된 결과가 없는 문장을 바른AI(`api.bareun.ai`)로 보냅니다.
+- **보내지 않는 부분:** 코드 블록, front matter, 수식, HTML 주석(`<!-- ... -->`), MDX의 코드(`import`/`export`, JSX 태그, `{ }` 식), 한글이 없는 문장, `bkga.includePaths` 밖의 파일은 보내지 않습니다.
+- **가리는 정보:** 인라인 코드, 링크 주소, 이메일, 전화번호, 주민등록번호, 여권·운전면허·카드·계좌번호, IP 주소, 파일 경로, `비밀번호:` 뒤의 값, 토큰은 `x`와 `0`으로 바꿔 보냅니다.
+- **가리지 못하는 본문과 주의 사항:** 맞춤법을 검사하려면 한국어 문장 자체는 바른AI 서버로 전송되어야 합니다. **일기, 비공개 업무·데이터베이스 기록, 문장 속 이름·집 주소·회사 정보처럼 일반 문장으로 적힌 민감한 내용은 자동으로 가리지 못합니다.** 전송된 글의 처리는 [바른AI 서비스 약관](https://bareun.ai/service)을 따르므로, 외부로 보내면 안 되는 문서에서는 검사를 실행하지 마세요.
+- **비공개 폴더·문서 보호:** 비공개 노트 폴더의 `.vscode/settings.json`에 `"bkga.enabled": false`를 넣으면 그 폴더에서는 실수로 단축키를 눌러도 전송되지 않습니다. 공개 글과 비공개 메모가 섞인 작업 공간에서는 `bkga.includePaths`(예: `["content/blog/**/*.md"]`)로 검사할 폴더만 지정할 수 있습니다.
+- **API 키와 엔드포인트:** API 키는 VS Code SecretStorage(OS 키체인)에만 저장하며 `settings.json`에 남기지 않습니다. 엔드포인트는 사용자 설정에서만 바꿀 수 있고 HTTPS만 허용합니다(로컬 서버는 `http://localhost` 허용).
+- **검사 결과와 로그:** 검사 결과는 로컬 확장 저장소에 암호화해 보관하며 **BKGA: 저장된 검사 결과 지우기**로 지우거나 `bkga.rememberResults`를 끌 수 있습니다. 로그에는 문서 내용, API 키, 응답 본문을 기록하지 않습니다.
 
 자세한 내용은 [개인 정보와 보안](docs/security.md)에 있습니다. 취약점은 [보안 정책](SECURITY.md)에 따라 비공개로 알려 주세요.
 
@@ -70,6 +71,7 @@ BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai
 
 | 설정 | 기본값 | 설명 |
 |---|---|---|
+| `bkga.enabled` | `true` | 맞춤법 검사 사용 (폴더별 `.vscode/settings.json`에서 끌 수 있음) |
 | `bkga.includePaths` | `[]` | 검사 대상 파일. 비워 두면 지원 문서 모두 |
 | `bkga.ignoreWords` | `[]` | 교정하지 않을 단어 |
 | `bkga.allowJoinedTerms` | `false` | 붙여 쓴 전문 용어를 그대로 둠 (예: 인공지능) |
