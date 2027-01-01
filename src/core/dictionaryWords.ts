@@ -1,3 +1,5 @@
+import { composeHangul } from './hangul';
+
 export type DictKey = 'npSet' | 'cpSet' | 'cpCaretSet' | 'vvSet' | 'vaSet';
 
 export const DICT_KEYS: readonly DictKey[] = ['npSet', 'cpSet', 'cpCaretSet', 'vvSet', 'vaSet'];
@@ -52,7 +54,7 @@ export function validateWord(raw: unknown): CheckedWord {
   if (typeof raw !== 'string') {
     return { ok: false, reason: '단어를 읽지 못했습니다.' };
   }
-  const word = raw.trim();
+  const word = composeHangul(raw.trim()).text;
   if (!word) {
     return { ok: false, reason: '단어가 비어 있습니다.' };
   }

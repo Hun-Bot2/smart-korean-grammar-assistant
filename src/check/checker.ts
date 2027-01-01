@@ -8,9 +8,11 @@ import { tracesIn } from '../core/dictionaryWords';
 import { DocumentKind, documentKind } from '../core/documentKind';
 import { validateEndpoint } from '../core/endpoint';
 import { editedSpans, spanAfterEdits } from '../core/followEdits';
+import { composeHangul } from '../core/hangul';
 import { findKeyboardSlips } from '../core/keyboardSlips';
 import { countSentences, Segmentation, segmentMarkdown, splitIntoUnits } from '../core/markdown';
 import { count, seconds } from '../core/numbers';
+import { OffsetMapper } from '../core/offsets';
 import { findParticleSlips } from '../core/particles';
 import { Plan } from '../core/plan';
 import { maskText } from '../core/sensitive';
@@ -28,8 +30,17 @@ export interface CheckResult {
   state: DocState;
 }
 
-/** A sentence, or a few short ones, sent and remembered as one. */
+/** A document as it is read: with its Hangul composed, and the way back to its own offsets. */
+interface Source {
+  text: string;
+  toOriginal: OffsetMapper;
+  seg: Segmentation;
+}
+
+/** A sentence, or a few short ones, sent and remembered as one. The span is that in the document. */
 interface Piece extends Span {
+  /** Where it starts in the text of the source. */
+  at: number;
   /** As it is sent: everything that is not prose masked. */
   text: string;
 }
@@ -44,7 +55,7 @@ interface Memory {
 interface Look {
   /** Document version all of this fits. */
   version: number;
-  seg: Segmentation;
+  source: Source;
   pieces: Piece[];
   found: DocIssue[];
   /** To be sent, each text once with every place it stands in. */
@@ -161,20 +172,19 @@ export class Checker implements vscode.Disposable {
 
   /** Everything known about the text as it is now. Nothing is sent. */
   private lookUp(doc: vscode.TextDocument, memory: Memory, config: BkgaConfig): Look {
-    const text = doc.getText();
-    const seg = segmentMarkdown(text, kindOf(doc));
-    const pieces = piecesOf(text, seg, config);
-    const found = localIssues(doc, text, seg);
+    const source = read(doc);
+    const pieces = piecesOf(source, config);
+    const found = localIssues(doc, source);
     const missing = new Map<string, Piece[]>();
     for (const piece of pieces) {
       const known = memory.get(piece.text);
       if (known) {
-        found.push(...placeIssues(doc, piece, known, seg));
+        found.push(...placeIssues(doc, source, piece.at, known));
       } else {
         missing.set(piece.text, [...(missing.get(piece.text) ?? []), piece]);
       }
     }
-    return { version: doc.version, seg, pieces, found, missing: [...missing.values()] };
+    return { version: doc.version, source, pieces, found, missing: [...missing.values()] };
   }
 
   /**
@@ -208,7 +218,7 @@ export class Checker implements vscode.Disposable {
     // belongs to this version, and two checks cannot send the same text.
     const dictionary = this.dictionary.inUse();
     const memory = this.memoryFor(endpoint.url, config.options, dictionary);
-    const { version, seg, pieces, found, ...look } = this.lookUp(doc, memory, config);
+    const { version, source, pieces, found, ...look } = this.lookUp(doc, memory, config);
     const area = within ? { start: doc.offsetAt(within.start), end: doc.offsetAt(within.end) } : undefined;
     const isWanted = (places: Piece[]) => !area || places.some((p) => intersectsAny(p.start, p.end, [area]));
     const wanted = look.missing.filter(isWanted);
@@ -244,7 +254,7 @@ export class Checker implements vscode.Disposable {
         // sends only what is left.
         memory.set(texts[index], issues);
         if (!run.controller.signal.aborted) {
-          found.push(...missing[index].flatMap((piece) => placeIssues(doc, piece, issues, seg)));
+          found.push(...missing[index].flatMap((piece) => placeIssues(doc, source, piece.at, issues)));
         }
       },
       onProgress: (percent) => {
@@ -291,8 +301,8 @@ export class Checker implements vscode.Disposable {
    * After 전체 고치기 applied Bareun's own suggestions, the fixed pieces are new
    * text to the store and would be sent again on the next run. Record them as
    * checked, with whatever issues were left. Not recorded, so sent next time:
-   * pieces Bareun never answered, and Hangul restored from English keys, which
-   * Bareun has not seen.
+   * pieces Bareun never answered, Hangul restored from English keys, which
+   * Bareun has not seen, and issues whose offsets composing Hangul has moved.
    */
   rememberFixed(doc: vscode.TextDocument, before: string, fixes: readonly (OffsetEdit & { category: string })[]): void {
     const last = this.lastCheck.get(doc.uri.toString());
@@ -306,11 +316,12 @@ export class Checker implements vscode.Disposable {
       ...last.open.map((span) => spanAfterEdits(span, fixes)),
     ]);
     const left = state.issues.filter((i) => !i.local);
-    for (const piece of piecesOf(text, segmentMarkdown(text, kindOf(doc)), getConfig(doc.uri))) {
+    for (const piece of piecesOf(read(doc), getConfig(doc.uri))) {
       const inside = left.filter((i) => i.start <= piece.end && i.end >= piece.start);
       if (
         intersectsAny(piece.start, piece.end, unseen) ||
         inside.some((i) => i.start < piece.start || i.end > piece.end) ||
+        (inside.length > 0 && piece.text.length !== piece.end - piece.start) ||
         last.memory.get(piece.text)
       ) {
         continue;
@@ -327,39 +338,50 @@ export class Checker implements vscode.Disposable {
   }
 }
 
+function read(doc: vscode.TextDocument): Source {
+  const composed = composeHangul(doc.getText());
+  return { ...composed, seg: segmentMarkdown(composed.text, kindOf(doc)) };
+}
+
 /** What is worth sending. Text without any Hangul is not, unless English is to be checked too. */
-function piecesOf(text: string, seg: Segmentation, config: BkgaConfig): Piece[] {
+function piecesOf({ text, toOriginal, seg }: Source, config: BkgaConfig): Piece[] {
   const worthSending = config.ignoreEnglish ? HANGUL : /\p{L}/u;
   return splitIntoUnits(text, seg, MAX_UNIT_CHARS)
-    .map((span) => ({ ...span, text: maskText(text, span, seg.hidden) }))
+    .map((span) => ({
+      at: span.start,
+      start: toOriginal(span.start),
+      end: toOriginal(span.end),
+      text: maskText(text, span, seg.hidden),
+    }))
     .filter((piece) => worthSending.test(piece.text));
 }
 
 const sentencesIn = (pieces: readonly Piece[]): number =>
   pieces.reduce((n, piece) => n + countSentences(piece.text), 0);
 
-/** Issues in a part of the document as issues of the document, without those about masked text. */
+/** Issues in the part of the source that starts `at` as issues of the document, without those about masked text. */
 function placeIssues(
   doc: vscode.TextDocument,
-  part: Span,
-  issues: readonly Issue[],
-  seg: Segmentation
+  { toOriginal, seg }: Source,
+  at: number,
+  issues: readonly Issue[]
 ): DocIssue[] {
   return issues
-    .map((issue) => ({ ...issue, start: part.start + issue.start, end: part.start + issue.end }))
+    .map((issue) => ({ ...issue, start: at + issue.start, end: at + issue.end }))
     .filter((issue) => {
       // `코드`를 → 을: a guess at how a word ends that Bareun was not shown.
       const guess =
         issue.suggestions[0][0] !== issue.original[0] && intersectsAny(issue.start - 1, issue.start, seg.hidden);
       return !guess && !intersectsAny(issue.start, issue.end, seg.hidden);
     })
+    .map((issue) => ({ ...issue, start: toOriginal(issue.start), end: toOriginal(issue.end) }))
     .map((issue) => ({ ...issue, range: rangeOf(doc, issue.start, issue.end) }));
 }
 
 /** Issues found without Bareun: Korean typed in English keyboard mode, particles after English words. */
-function localIssues(doc: vscode.TextDocument, text: string, seg: Segmentation): DocIssue[] {
-  return seg.blocks.flatMap((block) => {
-    const prose = maskText(text, block, seg.hidden);
+function localIssues(doc: vscode.TextDocument, source: Source): DocIssue[] {
+  return source.seg.blocks.flatMap((block) => {
+    const prose = maskText(source.text, block, source.seg.hidden);
     const keyboard = findKeyboardSlips(prose).map(
       ({ start, end, original, hangul }): Issue => ({
         start,
@@ -382,7 +404,10 @@ function localIssues(doc: vscode.TextDocument, text: string, seg: Segmentation):
           help: { comment, ruleArticle: kind === 'apart' ? '한글 맞춤법 제41항' : undefined },
         })
       );
-    return placeIssues(doc, block, [...keyboard, ...particles], seg).map((issue) => ({ ...issue, local: true as const }));
+    return placeIssues(doc, source, block.start, [...keyboard, ...particles]).map((issue) => ({
+      ...issue,
+      local: true as const,
+    }));
   });
 }
 

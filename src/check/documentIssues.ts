@@ -6,6 +6,7 @@ import { categoryInfo, CategoryGroup } from '../core/categories';
 import { stripPunctuation } from '../core/dictionaryWords';
 import { soundSuggestions } from '../core/filters';
 import { followSpan } from '../core/followEdits';
+import { composeHangul } from '../core/hangul';
 import { Span } from '../core/spans';
 
 export type CheckStatus = 'idle' | 'analyzing' | 'ok' | 'error' | 'disabled' | 'noKey' | 'tooLarge';
@@ -165,8 +166,8 @@ function visibleIssues(doc: vscode.TextDocument, issues: readonly DocIssue[]): D
       continue;
     }
     const around = {
-      before: /\S*$/.exec(text.slice(Math.max(0, issue.start - MAX_WORD), issue.start))![0],
-      after: /^\S*/.exec(text.slice(issue.end, issue.end + MAX_WORD))![0],
+      before: /\S*$/.exec(composeHangul(text.slice(Math.max(0, issue.start - MAX_WORD), issue.start)).text)![0],
+      after: /^\S*/.exec(composeHangul(text.slice(issue.end, issue.end + MAX_WORD)).text)![0],
     };
     const suggestions = soundSuggestions(issue, around, ignoreEnglish);
     if (suggestions.length > 0) {

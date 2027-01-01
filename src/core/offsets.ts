@@ -4,7 +4,7 @@
  * only agree while the text has no astral characters (emoji, some CJK extensions),
  * so every offset coming back from the API must go through this mapper.
  */
-export type OffsetMapper = (codePointOffset: number) => number;
+export type OffsetMapper = (offset: number) => number;
 
 const SURROGATE = /[\uD800-\uDFFF]/;
 

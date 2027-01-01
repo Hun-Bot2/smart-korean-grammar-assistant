@@ -4,6 +4,7 @@ import { categoryInfo, GROUP_COLOR_ID } from '../core/categories';
 import { DICT_CATEGORY_LABELS, dictionaryCandidate, stripPunctuation } from '../core/dictionaryWords';
 import { charDiff } from '../core/diff';
 import { escapeMarkdown, htmlText, inlineCode } from '../core/escape';
+import { composeHangul } from '../core/hangul';
 import { CustomDictionaryService } from '../dictionary/service';
 import { preview } from './labels';
 
@@ -77,7 +78,8 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
       `<span style="color:${themeVar(GROUP_COLOR_ID[info.group])};">●</span> **${htmlText(info.label)}** <span style="color:var(--vscode-descriptionForeground);">— ${htmlText(info.what)}</span>\n\n`
     );
 
-    const original = document.getText(issue.range);
+    const written = document.getText(issue.range);
+    const original = composeHangul(written).text;
     const links: string[] = [];
     issue.suggestions.slice(0, 3).forEach((s, i) => {
       md.appendMarkdown(`${i === 0 ? '' : '또는 '}${renderChange(original, s)}\n\n`);
@@ -86,7 +88,7 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
           uri: document.uri.toString(),
           start: issue.start,
           end: issue.end,
-          original,
+          original: written,
           replacement: s,
         })
       );

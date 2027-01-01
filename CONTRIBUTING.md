@@ -16,7 +16,7 @@
 
 ## 개발 환경
 
-Node 22 이상과 VS Code가 필요합니다. API 키 없이도 모든 테스트를 실행할 수 있습니다.
+Node 24 이상과 VS Code가 필요합니다. API 키 없이도 모든 테스트를 실행할 수 있습니다.
 
 ```bash
 git clone https://github.com/Hun-Bot2/smart-korean-grammar-assistant.git
