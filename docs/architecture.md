@@ -4,7 +4,7 @@
 
 1. `src/commands.ts`가 명령을 받습니다.
 2. `src/ui/checkCommand.ts`가 검사를 실행하고, 검사하지 못한 이유나 빠진 문장을 알립니다.
-3. `src/check/checker.ts`가 검사를 진행합니다.
+3. `src/check/checker.ts`가 검사를 진행합니다. 자모가 풀린 한글은 `src/core/hangul.ts`로 먼저 합치고, 결과의 위치는 원문에 맞게 되돌립니다.
    1. `src/core/markdown.ts`: 문서를 문장으로 나누고 코드, 수식, 주석을 뺍니다. MDX의 코드는 `src/core/mdx.ts`가 찾습니다.
    2. `src/core/sensitive.ts`: 남은 코드, 주소, 개인 정보를 `x`와 `0`으로 가립니다. 길이가 그대로라 응답의 위치가 원문과 맞습니다.
    3. `src/core/keyboardSlips.ts`, `src/core/particles.ts`: 한/영 전환 오류와 영어 뒤의 조사를 로컬에서 찾습니다.

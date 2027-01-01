@@ -68,6 +68,18 @@ describe('what leaves the editor', () => {
     assert.deepStrictEqual(await sentDuring(check), ['이 문단은 한국어다.']);
   });
 
+  it('reads Hangul in pieces (NFD) like any other: composed, masked, and placed right', async () => {
+    const said = '맥에서 붙여 넣으면 되요. 비밀번호: nfd-pass77 입니다. 🚀 그래도 되요.';
+    const doc = await openMarkdown(said.normalize('NFD'));
+    const sent = (await sentDuring(check)).join('\n');
+    assert.ok(sent.includes('맥에서 붙여 넣으면 되요.'), sent);
+    assert.ok(!sent.includes('nfd-pass77'), sent);
+    assert.deepStrictEqual(flagged(doc), ['되요', '되요'].map((word) => word.normalize('NFD')));
+    await fixAll();
+    assert.strictEqual(doc.getText().normalize('NFC'), said.replace(/되요/g, '돼요'));
+    assert.deepStrictEqual(await sentDuring(check), [], 'what was fixed was sent again');
+  });
+
   it('sends the same sentence once even if it is there twice', async () => {
     const doc = await openMarkdown('같은 문단이 두 번 있어도 되요.\n\n---\n\n같은 문단이 두 번 있어도 되요.');
     assert.strictEqual((await sentDuring(check)).join('').match(/같은 문단/g)?.length, 1);
