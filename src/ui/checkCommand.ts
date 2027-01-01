@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import { Checker, kindOf } from '../check/checker';
+import { Checker } from '../check/checker';
 import { DocState } from '../check/documentIssues';
+import { kindOf } from '../check/source';
 import { getConfig, updateSetting } from '../config';
 import { BAREUN_URL } from '../constants';
 import { count } from '../core/numbers';

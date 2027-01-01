@@ -129,7 +129,7 @@
           },
           "default": [],
           "order": 40,
-          "description": "진단을 표시하지 않을 단어 목록. 빠른 수정의 \"무시하기\"로 추가됩니다. 사용자 설정에서만 바꿀 수 있습니다."
+          "description": "진단을 표시하지 않을 단어 목록. 빠른 수정의 \"단어 무시하기\"로 추가됩니다. 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.ignoreEnglishInMarkdown": {
           "type": "boolean",
@@ -453,6 +453,26 @@
         "category": "BKGA"
       },
       {
+        "command": "bkga.ignoreSentenceAtCursor",
+        "title": "이 문장 무시 (또는 선택한 문장)",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.showIgnoredSentences",
+        "title": "무시한 문장 보기·해제",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.ignoreSentence",
+        "title": "문장 무시",
+        "category": "BKGA"
+      },
+      {
+        "command": "bkga.restoreSentence",
+        "title": "문장 무시 해제",
+        "category": "BKGA"
+      },
+      {
         "command": "bkga.clearResults",
         "title": "저장된 검사 결과 지우기",
         "category": "BKGA"
@@ -489,6 +509,22 @@
         {
           "command": "bkga.applySuggestion",
           "when": "false"
+        },
+        {
+          "command": "bkga.ignoreSentence",
+          "when": "false"
+        },
+        {
+          "command": "bkga.restoreSentence",
+          "when": "false"
+        },
+        {
+          "command": "bkga.ignoreSentenceAtCursor",
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
+        },
+        {
+          "command": "bkga.showIgnoredSentences",
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
         {
           "command": "bkga.fixDocument",
@@ -530,6 +566,11 @@
           "command": "bkga.addWordAtCursor",
           "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/",
           "group": "1_modification@91"
+        },
+        {
+          "command": "bkga.ignoreSentenceAtCursor",
+          "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/",
+          "group": "1_modification@92"
         }
       ]
     },

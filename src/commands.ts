@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { Credentials } from './bareun/credentials';
 import { Checker } from './check/checker';
 import { CheckStatus, DocumentIssues } from './check/documentIssues';
+import { IgnoredSentences } from './check/ignoredSentences';
 import { ResultStore } from './check/resultStore';
 import { getConfig, getCustomDictionaryConfig, updateSetting } from './config';
 import { BAREUN_URL } from './constants';
@@ -22,6 +23,7 @@ import { flashStatus, notify } from './notify';
 import { checkNow } from './ui/checkCommand';
 import { addWordAtCursor, ignoreAtCursor } from './ui/cursorActions';
 import { clearFixMarks } from './ui/fixFeedback';
+import { ignoreSentence, ignoreSentenceAtCursor, restoreSentence, showIgnoredSentences } from './ui/ignoreSentence';
 import { effort, groupSummary } from './ui/labels';
 import { applySuggestion, checkAndFix } from './ui/review';
 
@@ -33,11 +35,12 @@ export interface Services {
   documents: DocumentIssues;
   checker: Checker;
   dictionary: CustomDictionaryService;
+  ignored: IgnoredSentences;
 }
 
 /** Every command in package.json, one entry each. */
 export function registerCommands(services: Services): vscode.Disposable {
-  const { credentials, results, documents, checker, dictionary } = services;
+  const { credentials, results, documents, checker, dictionary, ignored } = services;
 
   const withEditor = (fn: (editor: vscode.TextEditor) => unknown) => () => {
     const editor = vscode.window.activeTextEditor;
@@ -73,6 +76,12 @@ export function registerCommands(services: Services): vscode.Disposable {
     'bkga.removeWords': () => removeWords(dictionary),
     'bkga.syncCustomDictionary': () => dictionary.sync(),
     'bkga.showCustomDictionary': () => CustomDictionaryPanel.render(dictionary),
+
+    // ---- sentences ----
+    'bkga.ignoreSentenceAtCursor': withEditor((e) => ignoreSentenceAtCursor(ignored, documents, e)),
+    'bkga.showIgnoredSentences': withEditor((e) => showIgnoredSentences(ignored, e.document)),
+    'bkga.ignoreSentence': (arg) => ignoreSentence(ignored, documents, argument(arg)),
+    'bkga.restoreSentence': (arg) => restoreSentence(ignored, argument(arg)),
 
     // ---- API key and stored results ----
     'bkga.setApiKey': () => askForApiKey(credentials),

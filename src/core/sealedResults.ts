@@ -16,6 +16,9 @@ export function resultId(scope: string, text: string): string {
   return hash.slice(0, ID_LENGTH);
 }
 
+/** To know an ignored sentence again, however its line is wrapped. */
+export const sentenceId = (text: string): string => resultId('ignored sentence', text.trim().replace(/\s+/g, ' '));
+
 const secretFor = (scope: string, text: string): Buffer =>
   createHash('sha256').update('bkga result key\u0000').update(scope).update('\u0000').update(text).digest();
 

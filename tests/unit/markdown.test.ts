@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import { findKeyboardSlips } from '../../src/core/keyboardSlips';
-import { countSentences, segmentMarkdown, splitIntoUnits } from '../../src/core/markdown';
+import { countSentences, segmentMarkdown, sentenceSpans, splitIntoUnits } from '../../src/core/markdown';
 import { intersectsAny } from '../../src/core/spans';
 
 function blocks(text: string): string[] {
@@ -100,6 +100,16 @@ describe('segmentMarkdown', () => {
     assert.ok(intersectsAny(at('<b>'), at('<b>') + 3, seg.hidden));
     assert.ok(!intersectsAny(at('실행'), at('실행') + 2, seg.hidden));
     assert.ok(!intersectsAny(at('링크'), at('링크') + 2, seg.hidden));
+  });
+});
+
+describe('sentenceSpans', () => {
+  it('is every sentence on its own, without the marks and code around it', () => {
+    const text = '# 제목\n\n짧다. 그래도 한 문장이다! `a. b` 뒤도\n이어진다.\n\n```\n코드다. 아니다.\n```\n\n- 항목이다.\n\n| 칸 | 둘째 칸이다. 셋 |';
+    assert.deepStrictEqual(
+      sentenceSpans(text, segmentMarkdown(text)).map((s) => text.slice(s.start, s.end)),
+      ['제목', '짧다.', '그래도 한 문장이다!', '`a. b` 뒤도\n이어진다.', '항목이다.', '칸', '둘째 칸이다.', '셋']
+    );
   });
 });
 

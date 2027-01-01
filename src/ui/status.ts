@@ -76,7 +76,7 @@ export class StatusBarManager implements vscode.Disposable {
 }
 
 /** Per-category bars in the theme's category colours: proportions at a glance. */
-function summary({ shown, unanswered, notAsked, cost }: DocState): vscode.MarkdownString {
+function summary({ shown, ignored, unanswered, notAsked, cost }: DocState): vscode.MarkdownString {
   const md = new vscode.MarkdownString(undefined, true);
   md.supportHtml = true;
   const counts = countByGroup(shown);
@@ -89,7 +89,8 @@ function summary({ shown, unanswered, notAsked, cost }: DocState): vscode.Markdo
   }
   const missing = unanswered && `$(warning) 검사하지 못한 문장이 ${count(unanswered)}개 있습니다.`;
   const outside = notAsked && `선택하지 않은 문장 ${count(notAsked)}개는 검사하지 않았습니다.`;
-  for (const line of [missing, outside, cost && `마지막 검사: ${effort(cost)}`, FIX_ALL]) {
+  const leftAlone = ignored.length > 0 && `무시한 문장 ${count(ignored.length)}개는 검사하지 않습니다.`;
+  for (const line of [missing, outside, leftAlone, cost && `마지막 검사: ${effort(cost)}`, FIX_ALL]) {
     md.appendMarkdown(line ? `\n\n${line}` : '');
   }
   return md;

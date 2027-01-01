@@ -320,6 +320,13 @@ export function countSentences(text: string): number {
   return (text.match(SENTENCE_GAP)?.length ?? 0) + 1;
 }
 
+/** Every sentence of the prose, a short one as well. */
+export function sentenceSpans(text: string, seg: Segmentation): Span[] {
+  return seg.blocks
+    .flatMap((block) => proseRuns(text, block, seg.hidden))
+    .flatMap((run) => splitAt(text, run, SENTENCE_GAP, seg.hidden));
+}
+
 /**
  * Split prose blocks into the pieces sent to Bareun, a sentence each. Bareun
  * judges sentence by sentence and results are stored per piece, so an edit

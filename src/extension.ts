@@ -3,6 +3,7 @@ import { setUserAgentVersion } from './bareun/client';
 import { Credentials } from './bareun/credentials';
 import { Checker } from './check/checker';
 import { DocumentIssues } from './check/documentIssues';
+import { IgnoredSentences } from './check/ignoredSentences';
 import { ResultStore } from './check/resultStore';
 import { registerCommands } from './commands';
 import { getConfig } from './config';
@@ -12,7 +13,7 @@ import { CustomDictionaryPanel } from './dictionary/panel';
 import { CustomDictionaryService } from './dictionary/service';
 import { initLogger, log } from './logger';
 import { BkgaCodeActionProvider } from './ui/codeActions';
-import { applyDecorations, applyInlineHints, clearDecorations, disposeDecorations } from './ui/decorations';
+import { applyDecorations, applyIgnoredMarks, applyInlineHints, clearDecorations, disposeDecorations } from './ui/decorations';
 import { registerFixFeedback } from './ui/fixFeedback';
 import { BkgaHoverProvider } from './ui/hover';
 import { StatusBarManager } from './ui/status';
@@ -37,9 +38,10 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const credentials = own(new Credentials(context.secrets));
   const store = own(new ResultStore(context.globalStorageUri, () => getConfig().rememberResults));
-  const documents = own(new DocumentIssues());
+  const ignored = own(new IgnoredSentences(context.globalState));
+  const documents = own(new DocumentIssues((doc) => ignored.in(doc)));
   const dictionary = own(new CustomDictionaryService(credentials, context.globalState));
-  const checker = own(new Checker(credentials, store, documents, dictionary));
+  const checker = own(new Checker(credentials, store, documents, dictionary, ignored));
   const status = own(new StatusBarManager());
   results = store;
 
@@ -47,7 +49,7 @@ export function activate(context: vscode.ExtensionContext): void {
   own(registerFixFeedback());
   own({ dispose: () => CustomDictionaryPanel.close() });
   own(
-    registerCommands({ extensionId: context.extension.id, version, credentials, results: store, documents, checker, dictionary })
+    registerCommands({ extensionId: context.extension.id, version, credentials, results: store, documents, checker, dictionary, ignored })
   );
   own(
     vscode.languages.registerCodeActionsProvider(DOCUMENTS, new BkgaCodeActionProvider(documents), {
@@ -64,9 +66,10 @@ export function activate(context: vscode.ExtensionContext): void {
       if (uri && document.uri.toString() !== uri.toString()) {
         continue;
       }
-      const shown = documents.get(document.uri)?.shown;
-      if (shown) {
+      const { shown, ignored: leftAlone } = documents.get(document.uri) ?? {};
+      if (shown && leftAlone) {
         const config = getConfig(document.uri);
+        applyIgnoredMarks(editor, leftAlone);
         applyDecorations(editor, shown, config.highlightCategories);
         applyInlineHints(editor, shown, config.inlineSuggestions);
       } else {
@@ -82,6 +85,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   own(documents.onDidChange(draw));
   own(dictionary.onDidSync(() => CustomDictionaryPanel.refresh()));
+  own(ignored.onDidChange(() => vscode.workspace.textDocuments.forEach((doc) => documents.refresh(doc))));
   own(vscode.window.onDidChangeActiveTextEditor(() => draw()));
   own(vscode.window.onDidChangeVisibleTextEditors(() => draw()));
   own(
@@ -114,7 +118,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (e.affectsConfiguration('bkga.enabled')) {
         checker.stopDisabled();
       }
-      if (e.affectsConfiguration('bkga.customDictionary')) {
+      if (e.affectsConfiguration('bkga.customDictionary') || e.affectsConfiguration('bkga.ignoreWords')) {
         CustomDictionaryPanel.refresh();
       }
       // Endpoint, options and dictionary are part of every stored result's key, so only

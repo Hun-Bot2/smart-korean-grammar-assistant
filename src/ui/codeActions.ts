@@ -13,7 +13,7 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
 
   provideCodeActions(
     document: vscode.TextDocument,
-    _range: vscode.Range,
+    range: vscode.Range,
     context: vscode.CodeActionContext
   ): vscode.CodeAction[] {
     const actions: vscode.CodeAction[] = [];
@@ -60,11 +60,19 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
 
       const word = stripPunctuation(issue.original);
       if (word && !/\s/.test(word)) {
-        const ignore = new vscode.CodeAction(`무시하기: '${preview(word)}'`, vscode.CodeActionKind.QuickFix);
+        const ignore = new vscode.CodeAction(`단어 무시하기: '${preview(word)}'`, vscode.CodeActionKind.QuickFix);
         ignore.command = { command: 'bkga.ignoreWord', title: '무시', arguments: [{ word }] };
         ignore.diagnostics = [diag];
         actions.push(ignore);
       }
+      const ignoreSentence = new vscode.CodeAction('이 문장 무시하기', vscode.CodeActionKind.QuickFix);
+      ignoreSentence.command = {
+        command: 'bkga.ignoreSentence',
+        title: '문장 무시',
+        arguments: [{ uri: document.uri.toString(), start: issue.start }],
+      };
+      ignoreSentence.diagnostics = [diag];
+      actions.push(ignoreSentence);
 
       const candidate = dictionaryCandidate(issue.lemma, issue.pos);
       if (candidate) {
@@ -78,6 +86,18 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
         add.diagnostics = [diag];
         actions.push(add);
       }
+    }
+
+    const cursor = document.offsetAt(range.start);
+    const ignored = this.documents.get(document.uri)?.ignored.find((s) => s.start <= cursor && cursor < s.end);
+    if (ignored) {
+      const restore = new vscode.CodeAction('이 문장 무시 해제', vscode.CodeActionKind.QuickFix);
+      restore.command = {
+        command: 'bkga.restoreSentence',
+        title: '문장 무시 해제',
+        arguments: [{ uri: document.uri.toString(), start: ignored.start }],
+      };
+      actions.push(restore);
     }
 
     if (sawOurs) {

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
-import { getCustomDictionaryConfig } from '../config';
+import { getConfig, getCustomDictionaryConfig } from '../config';
 import { DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT } from '../constants';
-import { DICT_CATEGORY_LABELS, DICT_KEYS, validateDictWord } from '../core/dictionaryWords';
+import { DICT_CATEGORY_LABELS, DICT_KEYS, DictCategoryMeta, validateDictWord } from '../core/dictionaryWords';
 import { escapeHtml } from '../core/escape';
 import { CustomDictionaryService } from './service';
 
@@ -53,18 +53,25 @@ function buildHtml(needsSync: boolean): string {
   const total = DICT_KEYS.reduce((n, k) => n + cfg.sets[k].length, 0);
   const e = escapeHtml;
 
-  const sections = DICT_KEYS.map((key) => {
-    const meta = DICT_CATEGORY_LABELS[key];
-    const items = cfg.sets[key];
+  const section = (key: string, meta: DictCategoryMeta, items: readonly string[], takes: (word: string) => boolean) => {
     const body = items.length
-      ? `<ul>${items.map((w) => `<li>${e(w)}${validateDictWord(w).ok ? '' : ' <span class="bad">동기화할 수 없음</span>'}</li>`).join('')}</ul>`
+      ? `<ul>${items.map((w) => `<li>${e(w)}${takes(w) ? '' : ' <span class="bad">동기화할 수 없음</span>'}</li>`).join('')}</ul>`
       : '<p class="empty">아직 단어가 없습니다.</p>';
     return `<section aria-labelledby="h-${key}">
       <h2 id="h-${key}">${e(meta.title)} <span class="count">${items.length}</span></h2>
       <p class="helper">${e(meta.helper)}</p>
       ${body}
     </section>`;
-  }).join('');
+  };
+  const sections = [
+    ...DICT_KEYS.map((key) => section(key, DICT_CATEGORY_LABELS[key], cfg.sets[key], (w) => validateDictWord(w).ok)),
+    section(
+      'ignored',
+      { title: '무시한 단어', helper: '사전에는 없지만 밑줄을 숨긴 단어' },
+      getConfig().ignoreWords,
+      () => true
+    ),
+  ].join('');
 
   return `<!DOCTYPE html>
 <html lang="ko">

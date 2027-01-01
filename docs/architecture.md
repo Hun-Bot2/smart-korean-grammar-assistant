@@ -8,9 +8,10 @@
    1. `src/core/markdown.ts`: 문서를 문장으로 나누고 코드, 수식, 주석을 뺍니다. MDX의 코드는 `src/core/mdx.ts`가 찾습니다.
    2. `src/core/sensitive.ts`: 남은 코드, 주소, 개인 정보를 `x`와 `0`으로 가립니다. 길이가 그대로라 응답의 위치가 원문과 맞습니다.
    3. `src/core/keyboardSlips.ts`, `src/core/particles.ts`: 한/영 전환 오류와 영어 뒤의 조사를 로컬에서 찾습니다.
-   4. `src/check/resultStore.ts`: 저장된 결과가 있는 문장을 뺍니다.
-   5. `src/check/sender.ts`: 나머지 문장을 보냅니다. `src/core/checkRunner.ts`가 작은 요청으로 묶어 최대 8개씩 동시에 보내며, 화면에 보이는 문장이 먼저입니다.
-   6. `src/bareun/client.ts`: 요청을 보냅니다. 응답은 `src/core/bareunResponse.ts`가 검증합니다.
+   4. `src/check/ignoredSentences.ts`: 무시한 문장을 뺍니다.
+   5. `src/check/resultStore.ts`: 저장된 결과가 있는 문장을 뺍니다.
+   6. `src/check/sender.ts`: 나머지 문장을 보냅니다. `src/core/checkRunner.ts`가 작은 요청으로 묶어 최대 8개씩 동시에 보내며, 화면에 보이는 문장이 먼저입니다.
+   7. `src/bareun/client.ts`: 요청을 보냅니다. 응답은 `src/core/bareunResponse.ts`가 검증합니다.
 4. `src/check/documentIssues.ts`가 결과를 문서별로 보관하고 VS Code 진단으로 표시합니다. 영어가 섞인 문장의 잘못된 교정과 사용자 사전의 단어를 바꾸는 교정은 `src/core/filters.ts`가 걸러 냅니다.
 5. `src/extension.ts`의 `draw()`가 배경색, 수정안, 상태 표시줄을 그립니다.
 6. 교정 명령이면 `src/ui/review.ts`가 편집 한 번으로 고치고, `src/ui/fixFeedback.ts`가 바뀐 곳을 표시합니다.
@@ -35,6 +36,7 @@
 - 문장마다 결과를 저장해, 고친 문장만 다시 보냅니다.
 - 선택 영역을 고칠 때는 선택한 문장만 보냅니다.
 - 같은 문장은 한 번만 보냅니다.
+- 무시한 문장은 보내지 않습니다. 짧은 문장이라 옆 문장과 묶이는 경우에도 빼고 보냅니다.
 - 사용자 사전에 단어를 넣고 빼는 동안에는 아무 문장도 다시 보내지 않습니다. 동기화하면 넣거나 뺀 단어가 있는 문장만 다시 보냅니다.
 - 이미 보낸 요청은 검사를 멈춰도 답을 받아 저장합니다.
 - 교정한 문장은 검사한 문장으로 저장합니다.

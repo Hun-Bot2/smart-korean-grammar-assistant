@@ -13,6 +13,7 @@ import { preview, suggested } from './labels';
 const HOVER_COMMANDS = [
   'bkga.applySuggestion',
   'bkga.ignoreWord',
+  'bkga.ignoreSentence',
   'bkga.addWordToCustomDictionary',
   'bkga.removeWordFromCustomDictionary',
   'bkga.showCustomDictionary',
@@ -105,8 +106,11 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
 
     const ignoreWord = stripPunctuation(original);
     if (ignoreWord && !/\s/.test(ignoreWord)) {
-      links.push(commandLink('eye-closed', '무시', 'bkga.ignoreWord', { word: ignoreWord }));
+      links.push(commandLink('eye-closed', '단어 무시', 'bkga.ignoreWord', { word: ignoreWord }));
     }
+    links.push(
+      commandLink('circle-slash', '문장 무시', 'bkga.ignoreSentence', { uri: document.uri.toString(), start: issue.start })
+    );
 
     const candidate = dictionaryCandidate(issue.lemma, issue.pos);
     if (candidate) {

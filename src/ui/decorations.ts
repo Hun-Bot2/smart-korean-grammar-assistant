@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import { DocIssue } from '../check/documentIssues';
+import { DocIssue, rangeOf } from '../check/documentIssues';
 import { CategoryGroup, categoryInfo, GROUP_COLOR_ID } from '../core/categories';
+import { Span } from '../core/spans';
 import { GROUPS, preview, suggested } from './labels';
 
 /**
@@ -46,13 +47,13 @@ export function applyDecorations(
 }
 
 export function clearDecorations(editor: vscode.TextEditor): void {
-  for (const type of [...rulerTypes.values(), ...tintTypes.values(), hintType]) {
+  for (const type of [...rulerTypes.values(), ...tintTypes.values(), hintType, ignoredType]) {
     editor.setDecorations(type, []);
   }
 }
 
 export function disposeDecorations(): void {
-  for (const type of [...rulerTypes.values(), ...tintTypes.values(), hintType]) {
+  for (const type of [...rulerTypes.values(), ...tintTypes.values(), hintType, ignoredType]) {
     type.dispose();
   }
 }
@@ -95,4 +96,19 @@ export function applyInlineHints(
     });
   }
   editor.setDecorations(hintType, hints);
+}
+
+/** Behind every ignored sentence, or nobody would know why nothing is underlined there. */
+const ignoredType = vscode.window.createTextEditorDecorationType({
+  after: {
+    contentText: '⊘\u00a0무시함',
+    color: new vscode.ThemeColor('editorCodeLens.foreground'),
+    margin: '0 0 0 0.4em',
+  },
+  // Typing after the sentence does not make the mark part of it.
+  rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed,
+});
+
+export function applyIgnoredMarks(editor: vscode.TextEditor, ignored: readonly Span[]): void {
+  editor.setDecorations(ignoredType, ignored.map(({ start, end }) => rangeOf(editor.document, start, end)));
 }

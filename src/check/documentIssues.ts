@@ -7,7 +7,7 @@ import { stripPunctuation } from '../core/dictionaryWords';
 import { soundSuggestions } from '../core/filters';
 import { followSpan } from '../core/followEdits';
 import { composeHangul } from '../core/hangul';
-import { Span } from '../core/spans';
+import { intersectsAny, Span } from '../core/spans';
 
 export type CheckStatus = 'idle' | 'analyzing' | 'ok' | 'error' | 'disabled' | 'noKey' | 'tooLarge';
 
@@ -22,8 +22,10 @@ export interface DocState {
   /** Document version the issues fit. */
   version: number;
   issues: readonly DocIssue[];
-  /** What the user sees: issues left after ignored words and filters, in document order. */
+  /** What the user sees: issues left after ignored words, ignored sentences and filters, in document order. */
   shown: readonly DocIssue[];
+  /** The sentences the user wants left alone. */
+  ignored: readonly Span[];
   /** While it is being checked: percent of what was to be sent that is answered. */
   progress?: number;
   error?: BareunError;
@@ -54,6 +56,9 @@ export class DocumentIssues implements vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<vscode.Uri>();
   readonly onDidChange = this.emitter.event;
 
+  /** `ignoredIn`: the ignored sentences in the current text of a document. */
+  constructor(private readonly ignoredIn: (doc: vscode.TextDocument) => readonly Span[]) {}
+
   dispose(): void {
     this.collection.dispose();
     this.emitter.dispose();
@@ -75,10 +80,12 @@ export class DocumentIssues implements vscode.Disposable {
   /** Replace what is known about a document. `issues` must fit its current text. */
   set(
     doc: vscode.TextDocument,
-    next: Omit<DocState, 'version' | 'issues' | 'shown'> & { issues?: readonly DocIssue[] }
+    next: Omit<DocState, 'version' | 'issues' | 'shown' | 'ignored'> & { issues?: readonly DocIssue[] },
+    ignored = next.status === 'disabled' || next.status === 'tooLarge' ? [] : this.ignoredIn(doc)
   ): DocState {
     const issues = [...(next.issues ?? [])].sort((a, b) => a.start - b.start);
-    const state: DocState = { ...next, version: doc.version, issues, shown: visibleIssues(doc, issues) };
+    const shown = visibleIssues(doc, issues).filter((i) => !intersectsAny(i.start, i.end, ignored));
+    const state: DocState = { ...next, version: doc.version, issues, shown, ignored };
     this.states.set(doc.uri.toString(), state);
     this.collection.set(doc.uri, toDiagnostics(doc, state.shown, this.issueByDiagnostic));
     this.emitter.fire(doc.uri);
@@ -113,7 +120,8 @@ export class DocumentIssues implements vscode.Disposable {
 
   /**
    * Nothing is checked while typing. Existing results follow the edit instead:
-   * issues after a change move with it, issues the change touches are dropped.
+   * issues after a change move with it, issues the change touches are dropped. So
+   * do ignored sentences: one that was edited is another sentence.
    */
   followEdit(e: vscode.TextDocumentChangeEvent): void {
     const doc = e.document;
@@ -139,8 +147,13 @@ export class DocumentIssues implements vscode.Disposable {
         issues.push({ ...issue, ...span, range: rangeOf(doc, span.start, span.end) });
       }
     }
-    if (moved) {
-      this.set(doc, { ...state, issues });
+    // Undo can bring an ignored sentence back.
+    const ignored =
+      e.reason === undefined || state.status === 'disabled' || state.status === 'tooLarge'
+        ? state.ignored.flatMap((sentence) => followSpan(sentence, changes) ?? [])
+        : this.ignoredIn(doc);
+    if (moved || ignored.length !== state.ignored.length || ignored.some((s, i) => s.start !== state.ignored[i].start)) {
+      this.set(doc, { ...state, issues }, ignored);
     } else {
       state.version = doc.version; // typing after the last issue: nothing to redraw
     }
