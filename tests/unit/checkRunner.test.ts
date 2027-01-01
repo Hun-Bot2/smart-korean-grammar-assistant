@@ -102,6 +102,54 @@ describe('runCheck', () => {
     assert.deepStrictEqual(answered.sort(), [0, 2]);
   });
 
+  it('never sends a text that is too long twice, wherever in the request it stood', async () => {
+    const long = `긴 문장 ${'아주 '.repeat(60)}끝`;
+    const short = sentences(200); // enough for a request to hold many of them
+    for (const at of [0, 3, 12, 200]) {
+      const texts = [...short.slice(0, at), long, ...short.slice(at)];
+      const sent: string[][] = [];
+      const { outcome } = run(texts, async (content) => {
+        sent.push(content.split('\n\n'));
+        return Math.min(content.length, 150);
+      });
+      const { unanswered, error } = await outcome;
+      assert.deepStrictEqual([unanswered, error], [[at], undefined]);
+      assert.ok(sent.filter((request) => request.includes(long)).length <= 1, `at ${at}`);
+    }
+  });
+
+  it('checks the short texts however many are too long', async () => {
+    const limit = 100;
+    const long = [...Array(40).keys()].map((i) => `${i} ${'아주 '.repeat(40)}긴 문장`);
+    const texts = [...long, ...sentences(20)];
+    const sent: string[] = [];
+    const { outcome, answered } = run(texts, async (content) => {
+      sent.push(...content.split('\n\n'));
+      return Math.min(content.length, limit);
+    });
+    assert.strictEqual((await outcome).error, undefined);
+    assert.deepStrictEqual(answered.sort((a, b) => a - b), [...Array(20).keys()].map((i) => 40 + i));
+    const tooLong = sent.filter((text) => long.includes(text));
+    assert.strictEqual(new Set(tooLong).size, tooLong.length, 'sent twice');
+  });
+
+  it('asks again for a text that was not begun: alone it may fit', async () => {
+    // A server that reads whole texts only, 250 characters of them at most.
+    const texts = [...Array(60).keys()].map((i) => `${i} `.padEnd(i % 2 ? 200 : 100, '가'));
+    const { outcome, answered } = run(texts, async (content) => {
+      let read = 0;
+      for (const text of content.split('\n\n')) {
+        if (read + text.length > 250) {
+          return read;
+        }
+        read += text.length + 2;
+      }
+      return content.length;
+    });
+    assert.deepStrictEqual((await outcome).unanswered, []);
+    assert.strictEqual(answered.length, 60);
+  });
+
   it('stops asking a server that reads nothing', async () => {
     const { outcome, answered } = run(sentences(500), async () => 0);
     const { requests, error } = await outcome;

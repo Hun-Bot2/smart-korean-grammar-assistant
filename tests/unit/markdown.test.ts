@@ -73,6 +73,9 @@ describe('segmentMarkdown', () => {
   it('drops a comment across blank lines, but not the text around it', () => {
     assert.deepStrictEqual(blocks('앞 <!-- 메모\n\n비밀\n--> 뒤\n\n끝'), ['앞 ', ' 뒤', '끝']);
     assert.deepStrictEqual(blocks('`<!--` 로 주석을 연다\n\n다음'), ['`<!--` 로 주석을 연다', '다음']);
+    assert.deepStrictEqual(blocks('``<!--`` 로 주석을 연다\n\n다음'), ['``<!--`` 로 주석을 연다', '다음']);
+    assert.deepStrictEqual(blocks('`<!--` 뒤의 <!-- 메모\n\n비밀\n-->\n\n끝'), ['`<!--` 뒤의 ', '끝']);
+    assert.deepStrictEqual(blocks('따옴표 ` 하나 뒤의 <!-- 메모\n\n비밀\n-->\n\n끝'), ['따옴표 ` 하나 뒤의 ', '끝']);
   });
 
   it('hides math, HTML code and any URL, and not money', () => {

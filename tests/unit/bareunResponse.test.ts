@@ -67,6 +67,14 @@ describe('parseCorrectErrorResponse', () => {
     assert.deepStrictEqual(parseCorrectErrorResponse(bad, text), []);
   });
 
+  it('drops a block that does not say how long the mistake is', () => {
+    const block = (origin: object) => ({ revisedBlocks: [{ origin, revisions: [{ revised: '돼요', category: 'GRAMMER' }] }] });
+    for (const origin of [{ beginOffset: 2 }, { beginOffset: 2, length: 0 }, { beginOffset: 2, length: -1 }]) {
+      assert.deepStrictEqual(parseCorrectErrorResponse(block(origin), '가 되요.'), []);
+    }
+    assert.strictEqual(parseCorrectErrorResponse(block({ beginOffset: 2, length: 2 }), '가 되요.').length, 1);
+  });
+
   it('tolerates hostile or malformed input', () => {
     assert.deepStrictEqual(parseCorrectErrorResponse(null, text), []);
     assert.deepStrictEqual(parseCorrectErrorResponse({ revisedBlocks: 'x' }, text), []);
@@ -78,6 +86,16 @@ describe('parseCorrectErrorResponse', () => {
       parseCorrectErrorResponse({ revisedBlocks: [{ origin: { beginOffset: 0, length: 1 }, revised: { evil: true }, revisions: [{ revised: 42 }] }] }, text),
       []
     );
+  });
+
+  it('writes line ends as the text has them, or the fixed text is not the one it expects', () => {
+    const answer = (revised: string) => ({
+      revisedBlocks: [{ origin: { beginOffset: 2, length: 6 }, revised, revisions: [{ revised, category: 'GRAMMER' }] }],
+    });
+    const windows = '앞 줄은\r\n되요.';
+    assert.deepStrictEqual(parseCorrectErrorResponse(answer('줄은\n돼요'), windows)[0].suggestions, ['줄은\r\n돼요']);
+    assert.deepStrictEqual(parseCorrectErrorResponse(answer('줄은\r\n돼요'), windows)[0].suggestions, ['줄은\r\n돼요']);
+    assert.deepStrictEqual(parseCorrectErrorResponse(answer('줄은\n되요'), windows), [], 'nothing else is different');
   });
 
   it('accepts snake_case and string int64 offsets', () => {

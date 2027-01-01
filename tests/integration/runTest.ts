@@ -8,12 +8,18 @@ async function main() {
   const mock = await startMockBareun();
   const report = path.join(os.tmpdir(), `bkga-report-${process.pid}.txt`);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bkga-it-'));
-  // A project that still has a key in its own settings, as v1.0 allowed.
+  // A project that still has a key in its own settings, as v1.0 allowed, and
+  // words, as 1.1.4 did. Were these used, no test would find '되요' flagged.
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'bkga-ws-'));
   fs.mkdirSync(path.join(workspace, '.vscode'));
   fs.writeFileSync(
     path.join(workspace, '.vscode', 'settings.json'),
-    JSON.stringify({ 'bkga.bareun.apiKey': 'workspace-key-0009' })
+    JSON.stringify({
+      'bkga.bareun.apiKey': 'workspace-key-0009',
+      'bkga.ignoreWords': ['되요'],
+      'bkga.customDictionary.enabled': true,
+      'bkga.customDictionary.cpSet': ['되요'],
+    })
   );
   fs.mkdirSync(path.join(userDataDir, 'User'), { recursive: true });
   // A v1-style user setting: activation must move it to SecretStorage.

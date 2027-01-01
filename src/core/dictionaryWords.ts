@@ -105,29 +105,69 @@ export const DOMAIN_NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * What has to occur in a text for the dictionary to change Bareun's answer to
- * it: per word its letters without spaces and ^. Of a verb or adjective the last
- * syllable changes with the ending (카톡하다, 카톡했다), so that one is left out;
- * a stem of one syllable leaves nothing, which occurs in every text.
+ * it: per word its letters without spaces and ^. Of a verb or adjective in -다 the
+ * syllable before it changes with the ending (카톡하다, 카톡했다), so that one is
+ * left out. If it is the only one, its first consonant is what stays (푸다, 퍼).
+ * Words Bareun does not take are left out of the sync, so they change nothing.
  */
 export function wordTraces(sets: Record<DictKey, readonly string[]>): string[] {
   const traces = DICT_KEYS.flatMap((key) =>
-    sets[key].map((word) => {
-      const letters = word.replace(/[\s^]/g, '').toLowerCase();
-      return key === 'vvSet' || key === 'vaSet' ? letters.replace(/(?<=.)다$/, '').slice(0, -1) : letters;
+    sets[key].flatMap((entry) => {
+      const checked = validateDictWord(entry);
+      if (!checked.ok) {
+        return [];
+      }
+      const letters = checked.word.replace(/\^/g, '').toLowerCase();
+      const stem = key === 'vvSet' || key === 'vaSet' ? /^(.+)다$/.exec(letters)?.[1] : undefined;
+      return stem ? stem.slice(0, -1) || stem.normalize('NFD').slice(0, 1) : letters;
     })
   );
   return [...new Set(traces)].sort();
 }
 
+/** The ㅍ of 푸다, as it stands in a syllable taken to pieces. */
+const isConsonant = (trace: string): boolean => /^[\u1100-\u1112]$/.test(trace);
+
 /** The traces that occur in the text, whatever the spacing. */
 export function tracesIn(text: string, traces: readonly string[]): string[] {
   const letters = text.replace(/\s/g, '').toLowerCase();
-  return traces.filter((trace) => letters.includes(trace));
+  const inPieces = traces.some(isConsonant) ? letters.normalize('NFD') : '';
+  return traces.filter((trace) => (isConsonant(trace) ? inPieces : letters).includes(trace));
+}
+
+/** The words of a dictionary as one text, to tell whether two hold the same. Without those Bareun does not take. */
+export function dictionaryContent(sets: Record<DictKey, readonly string[]>): string {
+  return JSON.stringify(
+    DICT_KEYS.map((key) => [...new Set(sets[key].map(validateDictWord).flatMap((c) => (c.ok ? [c.word] : [])))].sort())
+  );
+}
+
+/** Whether Bareun's copy is another one than these words. Up to 1.1.4 every change was sent at once. */
+export function needsSync(
+  last: DictionarySync | undefined,
+  name: string,
+  sets: Record<DictKey, readonly string[]>
+): boolean {
+  const content = dictionaryContent(sets);
+  if (last?.name !== name) {
+    return content !== dictionaryContent({ npSet: [], cpSet: [], cpCaretSet: [], vvSet: [], vaSet: [] });
+  }
+  if (last.assumed) {
+    return true;
+  }
+  return last.content === undefined ? last.traces.join() !== wordTraces(sets).join() : last.content !== content;
 }
 
 /** What Bareun was last told about a dictionary. */
 export interface DictionarySync {
   name: string;
+  /** See dictionaryContent(). Missing in what 1.1.4 and older stored. */
+  content?: string;
+  /**
+   * No sync from this computer: the words that were here before the first change
+   * made here. What the dictionary on the server holds is anybody's guess.
+   */
+  assumed?: boolean;
   /** Of the words it got, see wordTraces(). */
   traces: readonly string[];
   at: number;
@@ -144,7 +184,7 @@ export function afterSync(
   traces: readonly string[],
   now: number
 ): DictionarySync {
-  const same = last?.name === name ? last : undefined;
+  const same = last?.name === name && !last.assumed ? last : undefined;
   const before = same?.traces ?? [];
   const changed = [
     ...traces.filter((trace) => !before.includes(trace)),

@@ -16,7 +16,9 @@ export interface RecordedRequest {
  * '느린' answers after 300ms, '서버오류' gets a 500 every time, '한도초과' a 429
  * the first time. After GET /__limit?1000 only one request a second gets
  * through, as on Bareun's free plan. After GET /__cut?50 only the first 50
- * characters of a text are read, as Bareun does from 5,000 on.
+ * characters of a text are read, as Bareun does from 5,000 on. After GET
+ * /__hold no answer leaves until GET /__release. A mistake across a line end
+ * ('끊긴' and '낱말') is answered with \n, whatever the text has. '군말군말' is to go.
  */
 export function startMockBareun(): Promise<{ port: number; requests: RecordedRequest[]; close: () => void }> {
   const requests: RecordedRequest[] = [];
@@ -26,6 +28,8 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
   let everyMs = 0;
   let takenAt = 0;
   let cutAt = Infinity;
+  let held: Promise<void> | undefined;
+  let release = () => {};
   const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/__peak') {
       res.end(String(peak));
@@ -43,6 +47,17 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
     }
     if (req.method === 'GET' && req.url?.startsWith('/__cut?')) {
       cutAt = Number(req.url.split('?')[1]) || Infinity;
+      res.end();
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/__hold') {
+      held = new Promise((resolve) => (release = resolve));
+      res.end();
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/__release') {
+      release();
+      held = undefined;
       res.end();
       return;
     }
@@ -69,6 +84,7 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
         await new Promise((r) => setTimeout(r, 300));
         inflight--;
       }
+      await held;
       if (asked.includes('서버오류')) {
         res.statusCode = 500;
         res.end('internal error');
@@ -101,6 +117,22 @@ export function startMockBareun(): Promise<{ port: number; requests: RecordedReq
             revisions: [{ revised: '돼요', category: 'GRAMMER', helpId: 'h1', score: 1 }],
           });
         }
+      }
+      const broken = /끊긴\r?\n낱말/.exec(content);
+      if (broken) {
+        blocks.push({
+          origin: { beginOffset: [...content.slice(0, broken.index)].length, length: broken[0].length },
+          revised: '끊긴\n말',
+          revisions: [{ revised: '끊긴\n말', category: 'TYPO' }],
+        });
+      }
+      const surplus = content.indexOf('군말군말');
+      if (surplus !== -1) {
+        blocks.push({
+          origin: { beginOffset: [...content.slice(0, surplus)].length, length: 4 },
+          revised: '',
+          revisions: [{ revised: '', category: 'TYPO' }],
+        });
       }
       const noun = content.indexOf('글다듬이로');
       if (noun !== -1) {

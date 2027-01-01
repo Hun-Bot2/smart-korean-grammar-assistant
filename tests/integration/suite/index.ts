@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 /** Runs inside VS Code. The report goes to a file: VS Code's own output drowns the console. */
 export function run(): Promise<void> {
   const mocha = new Mocha({ ui: 'bdd', timeout: 20000 });
-  for (const file of ['extension', 'documents', 'privacy', 'cost', 'plan', 'failures']) {
+  for (const file of ['extension', 'documents', 'privacy', 'dictionary', 'editing', 'cost', 'plan', 'failures']) {
     mocha.addFile(path.resolve(__dirname, `${file}.test.js`)); // in this order
   }
   const report: string[] = [];

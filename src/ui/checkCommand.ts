@@ -71,7 +71,7 @@ export async function checkNow(
     case 'disabled':
       notify('warning', '맞춤법 검사가 꺼져 있습니다.', {
         '켜고 검사하기': async () => {
-          await updateSetting('enabled', true);
+          await updateSetting('enabled', true, doc.uri);
           await again();
         },
       });

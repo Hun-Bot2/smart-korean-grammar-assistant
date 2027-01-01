@@ -36,16 +36,21 @@ const indentOf = (text: string): number => width(/^[ \t]*/.exec(text)![0]);
 function readComments(text: string): { openAt: number; blank: boolean } {
   let rest = '';
   let pos = 0;
+  const code = text.includes('<!--') ? codeSpans(text) : [];
   for (;;) {
     const at = text.indexOf('<!--', pos);
     if (at === -1) {
       return { openAt: -1, blank: !(rest + text.slice(pos)).trim() };
     }
+    if (intersectsAny(at, at + 4, code)) {
+      rest += text.slice(pos, at + 4);
+      pos = at + 4;
+      continue;
+    }
     rest += text.slice(pos, at);
     const close = text.indexOf('-->', at + 4);
     if (close === -1) {
-      const inBackticks = text.slice(0, at).split('`').length % 2 === 0;
-      return inBackticks ? { openAt: -1, blank: false } : { openAt: at, blank: !rest.trim() };
+      return { openAt: at, blank: !rest.trim() };
     }
     pos = close + 3;
   }

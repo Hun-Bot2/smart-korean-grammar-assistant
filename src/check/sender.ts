@@ -77,7 +77,7 @@ export class Sender {
       if (words > 0) {
         await this.learnPlan(job, words);
       }
-      if (this.plan.needsYes(words)) {
+      if (!controller.signal.aborted && this.plan.needsYes(words)) {
         if (!(await askBeforeSending(words, this.plan.wordsLeft))) {
           return nothingSent(new BareunError('요청이 취소되었습니다.', 'aborted'));
         }
@@ -95,7 +95,7 @@ export class Sender {
   /** Bareun does not say which limit a refusal is about. The plan does, and then waiting does not help. */
   private usedUp(err: unknown, words: number): BareunError | undefined {
     const left = this.plan.wordsLeft ?? Infinity;
-    return wasTurnedAway(err) && [402, 403, 429].includes(err.status ?? 0) && words > left
+    return wasTurnedAway(err) && [402, 429].includes(err.status ?? 0) && words > left
       ? new BareunError(
           `바른AI 사용량이 모자랍니다. 이번 구독 기간에 ${count(left)}어절 남았습니다.`,
           'quota',

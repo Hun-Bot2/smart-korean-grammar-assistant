@@ -44,15 +44,12 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "제한 모드에서는 워크스페이스가 지정한 사용자 사전 설정을 무시합니다.",
+      "description": "제한 모드에서는 워크스페이스가 정한 영어 검사, 띄어쓰기, 문서 길이 설정을 무시합니다.",
       "restrictedConfigurations": [
-        "bkga.customDictionary.enabled",
-        "bkga.customDictionary.domainName",
-        "bkga.customDictionary.npSet",
-        "bkga.customDictionary.cpSet",
-        "bkga.customDictionary.cpCaretSet",
-        "bkga.customDictionary.vvSet",
-        "bkga.customDictionary.vaSet"
+        "bkga.ignoreEnglishInMarkdown",
+        "bkga.maxDocumentLength",
+        "bkga.allowJoinedTerms",
+        "bkga.allowJoinedAuxiliaryVerbs"
       ]
     },
     "virtualWorkspaces": false
@@ -125,13 +122,14 @@
           "markdownDescription": "검사할 파일의 glob 패턴 (예: `[\"content/blog/**/*.md\"]`). 비워 두면 `.md`, `.mdx`, `.txt` 문서를 모두 검사합니다."
         },
         "bkga.ignoreWords": {
+          "scope": "application",
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "order": 40,
-          "description": "진단을 표시하지 않을 단어 목록. 빠른 수정의 \"무시하기\"로 추가됩니다."
+          "description": "진단을 표시하지 않을 단어 목록. 빠른 수정의 \"무시하기\"로 추가됩니다. 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.ignoreEnglishInMarkdown": {
           "type": "boolean",
@@ -165,9 +163,10 @@
           "description": "검사 결과를 이 컴퓨터의 VS Code 확장 저장소에 암호화해 보관해, VS Code를 다시 켜도 바뀌지 않은 문장은 다시 보내지 않습니다. 끄면 저장된 파일을 지우고, 결과는 VS Code를 끌 때까지만 메모리에 남습니다. 지우려면 \"BKGA: 저장된 검사 결과 지우기\"."
         },
         "bkga.customDictionary.enabled": {
+          "scope": "application",
           "type": "boolean",
           "default": false,
-          "description": "바른AI 사용자 사전 연동을 활성화합니다.",
+          "description": "사용자 사전을 사용합니다. 단어는 이 컴퓨터에 저장하고, 동기화할 때만 바른AI로 보냅니다.",
           "order": 60
         },
         "bkga.customDictionary.endpoint": {
@@ -178,6 +177,7 @@
           "markdownDescription": "바른AI 사용자 사전 API 엔드포인트. 비워 두면 기본 엔드포인트를 씁니다. https만 허용되며 사용자 설정에서만 바꿀 수 있습니다."
         },
         "bkga.customDictionary.domainName": {
+          "scope": "application",
           "type": "string",
           "default": "",
           "description": "사용자 사전을 식별할 도메인 이름 (영문/숫자/-/_).",
@@ -186,6 +186,7 @@
           "patternErrorMessage": "영문, 숫자, -, _ 만 1~64자"
         },
         "bkga.customDictionary.npSet": {
+          "scope": "application",
           "type": "array",
           "description": "고유명사(단일 명사) 사전에 추가할 단어 목록.",
           "items": {
@@ -195,6 +196,7 @@
           "order": 60
         },
         "bkga.customDictionary.cpSet": {
+          "scope": "application",
           "type": "array",
           "description": "복합명사 사전에 추가할 단어 목록.",
           "items": {
@@ -204,6 +206,7 @@
           "order": 60
         },
         "bkga.customDictionary.cpCaretSet": {
+          "scope": "application",
           "type": "array",
           "description": "복합명사 분리 사전에 추가할 단어 목록. 띄어 쓸 자리를 ^로 표시합니다 (예: 형태소^분석).",
           "items": {
@@ -213,6 +216,7 @@
           "order": 60
         },
         "bkga.customDictionary.vvSet": {
+          "scope": "application",
           "type": "array",
           "description": "동사 사전에 추가할 단어 목록.",
           "items": {
@@ -222,6 +226,7 @@
           "order": 60
         },
         "bkga.customDictionary.vaSet": {
+          "scope": "application",
           "type": "array",
           "description": "형용사 사전에 추가할 단어 목록.",
           "items": {
@@ -423,8 +428,8 @@
         "category": "BKGA"
       },
       {
-        "command": "bkga.addSelectionToCustomDictionary",
-        "title": "선택 텍스트를 사용자 사전에 추가",
+        "command": "bkga.removeWords",
+        "title": "무시한 단어·사용자 사전에서 단어 삭제",
         "category": "BKGA"
       },
       {
@@ -494,10 +499,6 @@
           "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
         {
-          "command": "bkga.addSelectionToCustomDictionary",
-          "when": "false"
-        },
-        {
           "command": "bkga.ignoreAtCursor",
           "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         },
@@ -511,7 +512,7 @@
         },
         {
           "command": "bkga.fixSelection",
-          "when": "false"
+          "when": "editorHasSelection && editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/"
         }
       ],
       "editor/context": [
@@ -519,6 +520,11 @@
           "command": "bkga.fixAll",
           "when": "editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/",
           "group": "1_modification@89"
+        },
+        {
+          "command": "bkga.fixSelection",
+          "when": "editorHasSelection && editorLangId =~ /^(markdown|mdx|prompt|instructions|chatagent|skill|plaintext)$/",
+          "group": "1_modification@90"
         },
         {
           "command": "bkga.addWordAtCursor",
@@ -570,7 +576,7 @@
           {
             "id": "dict",
             "title": "4. 사용자 사전 (선택)",
-            "description": "고유명사나 전문 용어가 계속 고쳐지면 단어에 커서를 두고 우클릭 → \"사용자 사전에 추가\"를 고르세요. 다음 검사부터 그대로 둡니다.\n[사용자 사전 보기](command:bkga.showCustomDictionary)",
+            "description": "고유명사나 전문 용어가 계속 고쳐지면 단어에 커서를 두고 우클릭 → \"사용자 사전에 추가\"를 고르세요. 밑줄이 바로 사라집니다. 바른AI에는 동기화할 때만 보냅니다.\n[사용자 사전 보기](command:bkga.showCustomDictionary)",
             "media": {
               "markdown": "media/walkthrough/dictionary.md"
             },
@@ -588,7 +594,8 @@
     "onLanguage:prompt",
     "onLanguage:instructions",
     "onLanguage:chatagent",
-    "onLanguage:skill"
+    "onLanguage:skill",
+    "onLanguage:plaintext"
   ],
   "categories": [
     "Linters",

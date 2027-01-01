@@ -3,7 +3,7 @@ import { Credentials } from './bareun/credentials';
 import { Checker } from './check/checker';
 import { CheckStatus, DocumentIssues } from './check/documentIssues';
 import { ResultStore } from './check/resultStore';
-import { getConfig, updateSetting } from './config';
+import { getConfig, getCustomDictionaryConfig, updateSetting } from './config';
 import { BAREUN_URL } from './constants';
 import { parseApiKey } from './core/apiKey';
 import {
@@ -47,9 +47,7 @@ export function registerCommands(services: Services): vscode.Disposable {
   const commands: Record<string, (arg: unknown) => unknown> = {
     // ---- checking and fixing ----
     'bkga.fixAll': withEditor((e) => checkAndFix(checker, e, { review: false })),
-    'bkga.fixDocument': withEditor((e) =>
-      checkAndFix(checker, e, { review: true, within: e.selection.isEmpty ? undefined : e.selection })
-    ),
+    'bkga.fixDocument': withEditor((e) => checkAndFix(checker, e, { review: true })),
     'bkga.fixSelection': withEditor((e) =>
       e.selection.isEmpty
         ? notify('warning', '고칠 부분을 먼저 선택해 주세요.')
@@ -66,19 +64,15 @@ export function registerCommands(services: Services): vscode.Disposable {
       const { word, suggestedDictKey } = argument(arg);
       return addWord(dictionary, word, isDictKey(suggestedDictKey) ? suggestedDictKey : undefined);
     },
-    'bkga.addSelectionToCustomDictionary': withEditor((e) =>
-      e.selection.isEmpty
-        ? notify('warning', '사전에 넣을 단어를 먼저 선택해 주세요.')
-        : addWord(dictionary, e.document.getText(e.selection))
-    ),
     'bkga.removeWordFromCustomDictionary': async (arg) => {
       const { word, dictKey } = argument(arg);
-      if (typeof word === 'string' && isDictKey(dictKey) && (await dictionary.removeEntry(word, dictKey))) {
-        await dictionary.sync({ quiet: true });
+      if (typeof word === 'string' && isDictKey(dictKey) && (await dictionary.removeEntries([word], dictKey))) {
+        offerSync(dictionary, `'${word}' 단어를 ${DICT_CATEGORY_LABELS[dictKey].title}에서 지웠습니다.`);
       }
     },
+    'bkga.removeWords': () => removeWords(dictionary),
     'bkga.syncCustomDictionary': () => dictionary.sync(),
-    'bkga.showCustomDictionary': () => CustomDictionaryPanel.render(),
+    'bkga.showCustomDictionary': () => CustomDictionaryPanel.render(dictionary),
 
     // ---- API key and stored results ----
     'bkga.setApiKey': () => askForApiKey(credentials),
@@ -102,8 +96,9 @@ export function registerCommands(services: Services): vscode.Disposable {
 
     // ---- the extension itself ----
     'bkga.toggleEnabled': async () => {
-      const enabled = !getConfig().enabled;
-      await updateSetting('enabled', enabled);
+      const uri = vscode.window.activeTextEditor?.document.uri;
+      const enabled = !getConfig(uri).enabled;
+      await updateSetting('enabled', enabled, uri);
       flashStatus(`BKGA를 ${enabled ? '켰습니다' : '껐습니다'}.`);
     },
     'bkga.openWalkthrough': () =>
@@ -185,15 +180,64 @@ async function addWord(dictionary: CustomDictionaryService, raw: unknown, sugges
     notify('warning', checked.reason);
     return;
   }
-  if (!(await dictionary.ensureReady())) {
-    return;
-  }
   const { word } = checked;
   const key = await pickDictionary(word, suggested);
-  if (key && (await dictionary.addEntry(word, key)) && (await dictionary.sync({ quiet: true }))) {
-    const { title } = DICT_CATEGORY_LABELS[key];
-    flashStatus(`$(check) BKGA: '${word}' 단어를 ${title}에 넣었습니다. 1분 안에 검사에 반영됩니다.`);
+  if (key && (await dictionary.addEntry(word, key))) {
+    offerSync(
+      dictionary,
+      `'${word}' 단어를 ${DICT_CATEGORY_LABELS[key].title}에 넣었습니다.`,
+      // Where a word is to be split is up to Bareun, see ownWords().
+      key === 'cpCaretSet' ? '바른AI와 동기화해야 검사에 반영됩니다.' : undefined
+    );
   }
+}
+
+/** What was ignored or added, to take words back: once they are in effect there is no underline to start from. */
+async function removeWords(dictionary: CustomDictionaryService): Promise<void> {
+  const { ignoreWords } = getConfig();
+  const { sets } = getCustomDictionaryConfig();
+  const items = [
+    ...ignoreWords.map((label) => ({ label, description: '무시한 단어', key: undefined })),
+    ...DICT_KEYS.flatMap((key) =>
+      sets[key].map((label) => ({ label, description: DICT_CATEGORY_LABELS[key].title, key }))
+    ),
+  ];
+  if (items.length === 0) {
+    flashStatus('BKGA: 무시한 단어와 사용자 사전에 넣은 단어가 없습니다.');
+    return;
+  }
+  const picked = await vscode.window.showQuickPick(items, {
+    canPickMany: true,
+    title: 'BKGA: 삭제할 단어',
+    placeHolder: '삭제할 단어를 Space로 고르고 Enter를 누르세요',
+    matchOnDescription: true,
+  });
+  if (!picked?.length) {
+    return;
+  }
+  const wordsOf = (key: DictKey | undefined) => picked.filter((item) => item.key === key).map((item) => item.label);
+  const ignored = wordsOf(undefined);
+  if (ignored.length > 0) {
+    await updateSetting('ignoreWords', ignoreWords.filter((word) => !ignored.includes(word)));
+  }
+  for (const key of DICT_KEYS) {
+    await dictionary.removeEntries(wordsOf(key), key);
+  }
+  const done = `단어 ${count(picked.length)}개를 삭제했습니다.`;
+  if (ignored.length < picked.length) {
+    offerSync(dictionary, done);
+  } else {
+    flashStatus(`BKGA: ${done}`);
+  }
+}
+
+/** Nothing is sent before the user says so: several words can go in one sync. */
+function offerSync(dictionary: CustomDictionaryService, done: string, effect = '바른AI에는 동기화할 때 보냅니다.'): void {
+  if (!dictionary.needsSync()) {
+    flashStatus(`$(check) BKGA: ${done}`); // added and taken back before a sync, say
+    return;
+  }
+  notify('info', `${done} ${effect}`, { '지금 동기화': () => dictionary.sync() });
 }
 
 async function pickDictionary(word: string, suggested?: DictKey): Promise<DictKey | undefined> {

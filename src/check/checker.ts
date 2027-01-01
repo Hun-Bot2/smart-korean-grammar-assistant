@@ -118,6 +118,15 @@ export class Checker implements vscode.Disposable {
     this.documents.remove(uri);
   }
 
+  /** Stops the checks of documents for which BKGA was turned off. */
+  stopDisabled(): void {
+    for (const doc of vscode.workspace.textDocuments) {
+      if (!getConfig(doc.uri).enabled) {
+        this.runs.get(doc.uri.toString())?.controller.abort();
+      }
+    }
+  }
+
   /**
    * Stop the check of a document that is under way. What Bareun already has is
    * billed whether we listen or not, so its answers are waited for and stored.
@@ -214,6 +223,9 @@ export class Checker implements vscode.Disposable {
       await this.stop(key);
     }
 
+    if (doc.isClosed) {
+      return undefined; // while the key was looked up: nobody is waiting
+    }
     // From here until the run is registered nothing is awaited: every offset
     // belongs to this version, and two checks cannot send the same text.
     const dictionary = this.dictionary.inUse();
@@ -279,6 +291,9 @@ export class Checker implements vscode.Disposable {
     );
     if (run.overtaken) {
       return undefined;
+    }
+    if (!getConfig(doc.uri).enabled) {
+      return { ...done({ status: 'disabled' }), end: 'stopped' };
     }
 
     // Edited meanwhile: every sentence that is still as it was has its answer.

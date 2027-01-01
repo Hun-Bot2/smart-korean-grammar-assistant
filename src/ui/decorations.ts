@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { DocIssue } from '../check/documentIssues';
 import { CategoryGroup, categoryInfo, GROUP_COLOR_ID } from '../core/categories';
-import { GROUPS, preview } from './labels';
+import { GROUPS, preview, suggested } from './labels';
 
 /**
  * Three redundant cues per issue, so colour is never the only one:
@@ -87,7 +87,7 @@ export function applyInlineHints(
     if (suggestion === undefined || !lines.has(issue.range.end.line)) {
       continue;
     }
-    const hint = `→ ${preview(suggestion)}  · ${categoryInfo(issue.category).label}`;
+    const hint = `→ ${preview(suggested(suggestion))}  · ${categoryInfo(issue.category).label}`;
     hints.push({
       range: new vscode.Range(issue.range.end, issue.range.end),
       // VS Code runs ordinary spaces together.

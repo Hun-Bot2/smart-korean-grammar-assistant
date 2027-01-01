@@ -47,6 +47,11 @@ describe('audit', () => {
     assert.deepStrictEqual(judge(known, direct, accepted).serious[0].usedBy, ['package.json']);
   });
 
+  it('does not take one as accepted when nothing in the lockfile explains where it comes from', () => {
+    const unknown = judge(report(advisory('GHSA-known', 'high')), { packages: { '': {} } }, accepted);
+    assert.deepStrictEqual(ids(unknown.serious), ['GHSA-known']);
+  });
+
   it('only counts the minor ones, and every advisory once', () => {
     const result = judge(report('another-package', advisory('GHSA-a', 'low'), advisory('GHSA-b', 'moderate')), lock('mocha'));
     assert.deepStrictEqual(ids(result.minor), ['GHSA-a', 'GHSA-b']);

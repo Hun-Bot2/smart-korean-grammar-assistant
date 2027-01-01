@@ -1,4 +1,5 @@
 import { Issue } from './bareunResponse';
+import { stripPunctuation } from './dictionaryWords';
 import { correctParticles } from './particles';
 
 /** The letters around an issue up to the next space: Bareun may flag only part of a word. */
@@ -30,20 +31,26 @@ const DETACHED = new RegExp(`(?<=([^\\s가-힣])) (?=(${[HADA, DOEDA, PARTICLES,
  * Bareun's rules are made for Korean words. In "recursive한 code로서" or
  * "선택하여 (Cmd+A)" they also flag what was right, so a correction there is
  * judged by what it would change. Returns the suggestions worth showing, best
- * first, in part undone where only a part is wrong.
+ * first, in part undone where only a part is wrong. One of the user's own `words`
+ * is never wrong, nor is a suggestion that changes it: Bareun may not know it yet.
  */
 export function soundSuggestions(
   issue: Pick<Issue, 'original' | 'suggestions' | 'category'>,
   { before, after }: Surroundings,
-  ignoreEnglish: boolean
+  ignoreEnglish: boolean,
+  words: readonly string[] = []
 ): string[] {
   const { original, suggestions, category } = issue;
-  if ((ignoreEnglish && isEnglish(original)) || containsKoreanList(original)) {
+  if ((ignoreEnglish && isEnglish(original)) || containsKoreanList(original) || words.includes(stripPunctuation(original))) {
     return [];
   }
   const written = before + original + after;
+  const own = words.filter((word) => written.includes(word));
   const sound = suggestions.flatMap((suggestion) => {
     const revised = before + suggestion + after;
+    if (own.some((word) => !keepsWord(written, revised, word))) {
+      return [];
+    }
     if (ignoreEnglish && englishIn(revised) !== englishIn(written)) {
       return [];
     }
@@ -56,6 +63,13 @@ export function soundSuggestions(
     return [fits ? better.slice(before.length, better.length - after.length) : suggestion];
   });
   return [...new Set(sound)].filter((suggestion) => suggestion !== original);
+}
+
+/** Whether the word is still there, with nothing new in front of it: 바른 is no longer a word of its own in 올바른. */
+function keepsWord(written: string, revised: string, word: string): boolean {
+  const at = revised.indexOf(word);
+  const ahead = revised.slice(0, Math.max(0, at)).slice(-1);
+  return at !== -1 && (!ahead.trim() || ahead === written[written.indexOf(word) - 1]);
 }
 
 /** "recursive 한" back to "recursive한", if it was written that way. */

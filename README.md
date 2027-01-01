@@ -38,7 +38,7 @@ BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai
 - **영어가 섞인 문장:** 영어 뒤의 조사를 고칩니다(`API 를` → `API를`, `JSON로` → `JSON으로`). `recursive한`, `template하게`는 그대로 둡니다.
 - **한/영 전환 오류:** 영문 자판으로 입력한 한글을 복원합니다(`안녕gktpdy` → `안녕하세요`). 로컬에서 검사합니다.
 - **사용량 표시:** 검사할 때마다 사용한 어절과 남은 어절을 보여 줍니다. 남은 사용량의 1/4을 넘게 보낼 때는 먼저 묻습니다.
-- **사용자 사전:** 빠른 수정(`Cmd/Ctrl+.`)에서 단어를 무시하거나 [바른AI 사용자 사전](https://bareun.ai/custom-dict)에 추가합니다.
+- **사용자 사전:** 빠른 수정(`Cmd/Ctrl+.`)에서 단어를 무시하거나 사용자 사전에 추가하면 밑줄이 바로 사라집니다. 단어는 이 컴퓨터에 저장하고, **BKGA: 사용자 사전 동기화**를 실행할 때만 [바른AI 사용자 사전](https://bareun.ai/custom-dict)으로 보냅니다. **BKGA: 무시한 단어·사용자 사전에서 단어 삭제**로 여러 단어를 한 번에 지울 수 있습니다.
 
 <img src="docs/images/hover.png" width="600" alt="밑줄에 마우스를 올리면 오류 유형, 수정안, 관련 규정이 표시된다">
 
@@ -73,7 +73,7 @@ BKGA(Bareun Korean Grammar Assistant)는 [바른AI(Bareun AI)](https://bareun.ai
 |---|---|---|
 | `bkga.enabled` | `true` | 맞춤법 검사 사용 (폴더별 `.vscode/settings.json`에서 끌 수 있음) |
 | `bkga.includePaths` | `[]` | 검사 대상 파일. 비워 두면 지원 문서 모두 |
-| `bkga.ignoreWords` | `[]` | 교정하지 않을 단어 |
+| `bkga.ignoreWords` | `[]` | 교정하지 않을 단어 (사용자 설정에서만) |
 | `bkga.allowJoinedTerms` | `false` | 붙여 쓴 전문 용어를 그대로 둠 (예: 인공지능) |
 | `bkga.allowJoinedAuxiliaryVerbs` | `false` | 붙여 써도 되는 보조 용언을 그대로 둠 (예: 꺼져간다) |
 | `bkga.highlightCategories` | `true` | 오류 유형별 배경색 |

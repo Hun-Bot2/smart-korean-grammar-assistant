@@ -71,8 +71,20 @@ describe('what a dictionary word can change', () => {
     assert.ok(!concerns({}, '오늘은 글을 고친다'));
   });
 
-  it('is every sentence for a verb of one syllable, which can look like anything', () => {
+  it('is for a verb of one syllable a sentence with its first consonant, which no ending changes', () => {
     assert.ok(concerns({ vvSet: ['푸다'] }, '물을 퍼 왔다'));
+    assert.ok(concerns({ vvSet: ['뜨다'] }, '해가 떴다'));
+    assert.ok(!concerns({ vvSet: ['푸다', '뜨다'] }, '오늘은 글을 고친다'));
+  });
+
+  it('is for one without -다 a sentence with all of it', () => {
+    assert.ok(concerns({ vvSet: ['카톡'] }, '어제 카톡했다'));
+    assert.ok(concerns({ vaSet: ['힙'] }, '아주 힙한 곳'));
+    assert.ok(!concerns({ vvSet: ['카톡'], vaSet: ['힙'] }, '카드를 학교에 냈다'));
+  });
+
+  it('is nothing for what Bareun never gets', () => {
+    assert.ok(!concerns({ npSet: ['', ' '], vvSet: [''], cpSet: ['글을 고친다'] }, '오늘은 글을 고친다'));
   });
 
   it('is unsettled for a minute after a sync, for the words that came or went', () => {
@@ -86,6 +98,36 @@ describe('what a dictionary word can change', () => {
     assert.deepStrictEqual(unsettledTraces(added, 110_001), ['마바', '가나'], 'and those of the sync before it');
     assert.deepStrictEqual(unsettledTraces(afterSync(added, 'other', ['다라'], 111_000), 111_001), ['다라']);
     assert.deepStrictEqual(unsettledTraces(undefined, 0), []);
+    const assumed = { name: 'mine', assumed: true, traces: ['가나'], at: 0, changed: [] };
+    assert.deepStrictEqual(afterSync(assumed, 'mine', ['가나'], 0), { name: 'mine', traces: ['가나'], at: 0, changed: ['가나'] });
+  });
+});
+
+describe('whether the dictionary is to be synced', () => {
+  const { dictionaryContent, needsSync, wordTraces } = require('../../src/core/dictionaryWords');
+  const sets = (words: object) => ({ npSet: [], cpSet: [], cpCaretSet: [], vvSet: [], vaSet: [], ...words });
+  const sent = (words: object) => ({ name: 'mine', content: dictionaryContent(sets(words)), traces: [], at: 0, changed: [] });
+
+  it('depends on the words, not on their order or on what Bareun does not take', () => {
+    const last = sent({ npSet: ['가나', '다라'] });
+    assert.ok(!needsSync(last, 'mine', sets({ npSet: ['다라', '가나', '두 낱말'] })));
+    assert.ok(needsSync(last, 'mine', sets({ npSet: ['가나'] })), 'one is gone');
+    assert.ok(needsSync(last, 'mine', sets({ npSet: ['가나', '다라', '마바'] })), 'one is new');
+    assert.ok(needsSync(last, 'mine', sets({ npSet: ['가나'], cpSet: ['다라'] })), 'one is in another dictionary');
+  });
+
+  it('is so for words never sent from here, and not without any', () => {
+    assert.ok(needsSync(undefined, '', sets({ npSet: ['가나'] })));
+    assert.ok(needsSync(sent({ npSet: ['가나'] }), 'other', sets({ npSet: ['가나'] })));
+    assert.ok(!needsSync(undefined, '', sets({})));
+    assert.ok(needsSync({ name: 'mine', assumed: true, traces: ['가나'], at: 0, changed: [] }, 'mine', sets({})));
+  });
+
+  it('goes by the traces for a sync of 1.1.4 or older', () => {
+    const words = sets({ npSet: ['가나'], vvSet: ['카톡하다'] });
+    const last = { name: 'mine', traces: wordTraces(words), at: 0, changed: [] };
+    assert.ok(!needsSync(last, 'mine', words));
+    assert.ok(needsSync(last, 'mine', sets({ npSet: ['가나', '다라'], vvSet: ['카톡하다'] })));
   });
 });
 

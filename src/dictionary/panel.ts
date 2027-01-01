@@ -1,14 +1,15 @@
 import * as vscode from 'vscode';
 import { getCustomDictionaryConfig } from '../config';
 import { DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT } from '../constants';
-import { DICT_CATEGORY_LABELS, DICT_KEYS } from '../core/dictionaryWords';
+import { DICT_CATEGORY_LABELS, DICT_KEYS, validateDictWord } from '../core/dictionaryWords';
 import { escapeHtml } from '../core/escape';
+import { CustomDictionaryService } from './service';
 
 /** A read-only page with the words of the custom dictionary. No scripts run in it. */
 export class CustomDictionaryPanel {
   private static current: CustomDictionaryPanel | undefined;
 
-  static render(): void {
+  static render(dictionary: CustomDictionaryService): void {
     const column = vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One;
     if (CustomDictionaryPanel.current) {
       CustomDictionaryPanel.current.panel.reveal(column);
@@ -20,14 +21,21 @@ export class CustomDictionaryPanel {
       enableCommandUris: false,
       localResourceRoots: [],
     });
-    CustomDictionaryPanel.current = new CustomDictionaryPanel(panel);
+    CustomDictionaryPanel.current = new CustomDictionaryPanel(panel, dictionary);
+  }
+
+  static close(): void {
+    CustomDictionaryPanel.current?.panel.dispose();
   }
 
   static refresh(): void {
     CustomDictionaryPanel.current?.update();
   }
 
-  private constructor(private readonly panel: vscode.WebviewPanel) {
+  private constructor(
+    private readonly panel: vscode.WebviewPanel,
+    private readonly dictionary: CustomDictionaryService
+  ) {
     this.update();
     panel.onDidDispose(() => {
       CustomDictionaryPanel.current = undefined;
@@ -35,11 +43,11 @@ export class CustomDictionaryPanel {
   }
 
   private update(): void {
-    this.panel.webview.html = buildHtml();
+    this.panel.webview.html = buildHtml(this.dictionary.needsSync());
   }
 }
 
-function buildHtml(): string {
+function buildHtml(needsSync: boolean): string {
   const cfg = getCustomDictionaryConfig();
   const endpoint = cfg.endpoint.trim() || DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT;
   const total = DICT_KEYS.reduce((n, k) => n + cfg.sets[k].length, 0);
@@ -49,7 +57,7 @@ function buildHtml(): string {
     const meta = DICT_CATEGORY_LABELS[key];
     const items = cfg.sets[key];
     const body = items.length
-      ? `<ul>${items.map((w) => `<li>${e(w)}</li>`).join('')}</ul>`
+      ? `<ul>${items.map((w) => `<li>${e(w)}${validateDictWord(w).ok ? '' : ' <span class="bad">동기화할 수 없음</span>'}</li>`).join('')}</ul>`
       : '<p class="empty">아직 단어가 없습니다.</p>';
     return `<section aria-labelledby="h-${key}">
       <h2 id="h-${key}">${e(meta.title)} <span class="count">${items.length}</span></h2>
@@ -77,6 +85,7 @@ function buildHtml(): string {
   .helper { margin: 2px 0 10px; color: var(--vscode-descriptionForeground); }
   ul { list-style: none; padding: 0; margin: 0; max-height: 200px; overflow-y: auto; }
   li { padding: 4px 6px; border-bottom: 1px solid var(--vscode-widget-border, transparent); }
+  .bad { color: var(--vscode-editorWarning-foreground); font-size: 0.9em; }
   .empty { color: var(--vscode-descriptionForeground); font-style: italic; margin: 0; }
   .hint { margin-top: 16px; color: var(--vscode-descriptionForeground); }
 </style>
@@ -87,10 +96,12 @@ function buildHtml(): string {
     <span>이름 <code>${e(cfg.domainName || '아직 없음')}</code></span>
     <span>서버 <code>${e(endpoint)}</code></span>
     <span>단어 ${total}개</span>
+    <span>${needsSync ? '바른AI 동기화 전' : total > 0 ? '바른AI와 동기화됨' : ''}</span>
   </div>
   <div class="grid">${sections}</div>
   <p class="hint">밑줄 친 단어에서 <code>Cmd/Ctrl + .</code> → “사용자 사전에 추가”를 고르거나, 단어에 커서를 두고 명령 팔레트에서
-  <code>BKGA: 커서 위치 단어(또는 선택)를 사용자 사전에 추가</code>를 실행하세요.</p>
+  <code>BKGA: 커서 위치 단어(또는 선택)를 사용자 사전에 추가</code>를 실행하세요.
+  단어는 이 컴퓨터의 설정에 저장하고, <code>BKGA: 사용자 사전 동기화</code>를 실행할 때만 바른AI로 보냅니다.</p>
 </body>
 </html>`;
 }

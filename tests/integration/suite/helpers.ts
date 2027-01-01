@@ -58,10 +58,10 @@ export const setGlobal = (key: string, value: unknown) =>
   vscode.workspace.getConfiguration('bkga').update(key, value, vscode.ConfigurationTarget.Global);
 
 /** Run `action` with a dictionary of these words, for the mock server. */
-export async function withDictionary(words: string[], action: () => unknown): Promise<void> {
+export async function withDictionary(words: string[], action: () => unknown, name = 'it-dictionary'): Promise<void> {
   const settings = {
     endpoint: `${mockUrl}/bareun.CustomDictionaryService/UpdateCustomDictionary`,
-    domainName: 'it-dictionary',
+    domainName: name,
     cpSet: words,
     enabled: true,
   };
@@ -96,6 +96,22 @@ export async function messagesDuring(action: () => unknown, button?: string): Pr
     names.forEach((n, i) => (window[n] = original[i]));
   }
   return shown;
+}
+
+/** Answer every quick pick and input box while `action` runs. */
+export async function answering<T>(
+  { pick, input }: { pick?: (items: any[]) => unknown; input?: string },
+  action: () => T
+): Promise<Awaited<T>> {
+  const window = vscode.window as any;
+  const { showQuickPick, showInputBox } = window;
+  window.showQuickPick = async (items: any) => pick?.(await items);
+  window.showInputBox = async () => input;
+  try {
+    return await action();
+  } finally {
+    Object.assign(window, { showQuickPick, showInputBox });
+  }
 }
 
 /** Every file below `dir` whose path matches. */

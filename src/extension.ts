@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { setUserAgentVersion } from './bareun/client';
 import { Credentials } from './bareun/credentials';
-import { Checker, kindOf } from './check/checker';
+import { Checker } from './check/checker';
 import { DocumentIssues } from './check/documentIssues';
 import { ResultStore } from './check/resultStore';
 import { registerCommands } from './commands';
@@ -38,13 +38,14 @@ export function activate(context: vscode.ExtensionContext): void {
   const credentials = own(new Credentials(context.secrets));
   const store = own(new ResultStore(context.globalStorageUri, () => getConfig().rememberResults));
   const documents = own(new DocumentIssues());
-  const dictionary = new CustomDictionaryService(credentials, context.globalState);
+  const dictionary = own(new CustomDictionaryService(credentials, context.globalState));
   const checker = own(new Checker(credentials, store, documents, dictionary));
   const status = own(new StatusBarManager());
   results = store;
 
   own({ dispose: disposeDecorations });
   own(registerFixFeedback());
+  own({ dispose: () => CustomDictionaryPanel.close() });
   own(
     registerCommands({ extensionId: context.extension.id, version, credentials, results: store, documents, checker, dictionary })
   );
@@ -73,13 +74,14 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }
     const active = vscode.window.activeTextEditor?.document;
-    if (active && kindOf(active)) {
+    if (active && checker.canCheck(active)) {
       status.show(documents.get(active.uri), getConfig(active.uri).enabled);
     } else {
       status.hide();
     }
   };
   own(documents.onDidChange(draw));
+  own(dictionary.onDidSync(() => CustomDictionaryPanel.refresh()));
   own(vscode.window.onDidChangeActiveTextEditor(() => draw()));
   own(vscode.window.onDidChangeVisibleTextEditors(() => draw()));
   own(
@@ -108,6 +110,9 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       if (e.affectsConfiguration('bkga.rememberResults')) {
         void store.persistChanged();
+      }
+      if (e.affectsConfiguration('bkga.enabled')) {
+        checker.stopDisabled();
       }
       if (e.affectsConfiguration('bkga.customDictionary')) {
         CustomDictionaryPanel.refresh();

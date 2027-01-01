@@ -2,8 +2,10 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import {
   check,
+  fixAll,
   flagged,
   messagesDuring,
+  mockUrl,
   openMarkdown,
   piecesOf,
   requests,
@@ -59,19 +61,21 @@ describe('what a check costs', () => {
   });
 
   it('typing during a check costs the sentence that was changed', async () => {
-    const doc = await openMarkdown(sentences(8, '느린 편집').join(' '));
+    const doc = await openMarkdown(sentences(8, '편집 중인').join(' '));
     const before = (await requests()).length;
     const shown = await messagesDuring(async () => {
+      await fetch(`${mockUrl}/__hold`); // or a busy computer gets to the edit after the answer
       const running = check();
       await waitFor(async () => (await requests()).length > before || undefined);
       const edit = new vscode.WorkspaceEdit();
       edit.insert(doc.uri, doc.positionAt(doc.getText().indexOf('3번째') + 4), '새로 ');
       await vscode.workspace.applyEdit(edit);
+      await fetch(`${mockUrl}/__release`);
       await running;
     });
     assert.ok(shown.length === 1 && shown[0].includes('바뀐 문장 1개'), shown.join('\n'));
     assert.strictEqual(flagged(doc).length, 7, 'the others have their answers');
-    assert.deepStrictEqual(await sentDuring(check), ['3번째 새로 느린 편집 문장을 여기에 적으면 되요.']);
+    assert.deepStrictEqual(await sentDuring(check), ['3번째 새로 편집 중인 문장을 여기에 적으면 되요.']);
   });
 
   it('a new word in the dictionary costs the sentences it is in', async () => {
@@ -84,6 +88,28 @@ describe('what a check costs', () => {
       assert.deepStrictEqual(await sentDuring(check), ['이 문장에는 글다듬이가 들어 있습니다.']);
     });
     assert.deepStrictEqual(await sentDuring(check), [], 'without the dictionary the first answers still hold');
+  });
+
+  it('a verb of one syllable in the dictionary costs only the sentences it may be in', async () => {
+    await withDictionary([], async () => {
+      await openMarkdown([...sentences(20, '동사'), '양동이에 가득 담긴 찬물을 모두 퍼 왔습니다.'].join(' '));
+      await check();
+      await setGlobal('customDictionary.vvSet', ['푸다']);
+      try {
+        await vscode.commands.executeCommand('bkga.syncCustomDictionary');
+        assert.deepStrictEqual(await sentDuring(check), ['양동이에 가득 담긴 찬물을 모두 퍼 왔습니다.']);
+      } finally {
+        await setGlobal('customDictionary.vvSet', undefined);
+      }
+    });
+  });
+
+  it('a fix across a Windows line end costs nothing afterwards', async () => {
+    const doc = await openMarkdown('여기 끊긴\r\n낱말이 있으면 되요.\r\n\r\n그 아래 문단도 되요.');
+    assert.strictEqual(doc.eol, vscode.EndOfLine.CRLF);
+    await fixAll();
+    assert.strictEqual(doc.getText(), '여기 끊긴\r\n말이 있으면 돼요.\r\n\r\n그 아래 문단도 돼요.');
+    assert.deepStrictEqual(await sentDuring(check), []);
   });
 
   it('a spacing option costs the document once, and nothing when it is taken back', async () => {

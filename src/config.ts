@@ -73,11 +73,21 @@ export function getCustomDictionaryConfig(): CustomDictionaryConfig {
 }
 
 /**
- * Write a bkga setting where it is already set, else to the user settings: words
- * the user ignores or adds are often names, and workspace settings get committed.
+ * The words that stay as they are, at once and without Bareun. Not those of
+ * cpCaretSet: they say where a word is to be split, which only Bareun can do.
  */
-export async function updateSetting(key: string, value: unknown): Promise<void> {
-  const config = vscode.workspace.getConfiguration('bkga');
+export function ownWords(): string[] {
+  const { enabled, sets } = getCustomDictionaryConfig();
+  return enabled ? [...sets.npSet, ...sets.cpSet, ...sets.vvSet, ...sets.vaSet].filter((word) => word.trim()) : [];
+}
+
+/**
+ * Write a bkga setting where it is already set, else to the user settings. Words
+ * only ever go there (scope `application`): they are often names, and workspace
+ * settings get committed. `scope`: a document of the folder it is for.
+ */
+export async function updateSetting(key: string, value: unknown, scope?: vscode.Uri): Promise<void> {
+  const config = vscode.workspace.getConfiguration('bkga', scope);
   const at = config.inspect(key);
   const target =
     at?.workspaceFolderValue !== undefined

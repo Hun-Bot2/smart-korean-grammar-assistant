@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { DocumentIssues } from '../check/documentIssues';
 import { dictionaryCandidate, stripPunctuation } from '../core/dictionaryWords';
-import { preview } from './labels';
+import { nonOverlapping } from '../core/textEdits';
+import { preview, suggested } from './labels';
 
 const MAX_REPLACEMENTS = 3;
 
@@ -27,7 +28,7 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
 
       issue.suggestions.slice(0, MAX_REPLACEMENTS).forEach((suggestion, index) => {
         const fix = new vscode.CodeAction(
-          `고치기: '${preview(issue.original)}' → '${preview(suggestion)}'`,
+          `고치기: '${preview(issue.original)}' → '${preview(suggested(suggestion))}'`,
           vscode.CodeActionKind.QuickFix
         );
         fix.edit = new vscode.WorkspaceEdit();
@@ -39,12 +40,14 @@ export class BkgaCodeActionProvider implements vscode.CodeActionProvider {
 
       // The same mistake elsewhere in the document: fix every copy at once.
       const first = issue.suggestions[0];
-      const same = (this.documents.get(document.uri)?.shown ?? []).filter(
-        (other) => other.original === issue.original && other.suggestions[0] === first
+      const same = nonOverlapping(
+        (this.documents.get(document.uri)?.shown ?? [])
+          .filter((other) => other.original === issue.original && other.suggestions[0] === first)
+          .map((other) => ({ ...other, text: first }))
       );
       if (first !== undefined && same.length > 1) {
         const every = new vscode.CodeAction(
-          `같은 오류 ${same.length}곳 모두 고치기: '${preview(issue.original)}' → '${preview(first)}'`,
+          `같은 오류 ${same.length}곳 모두 고치기: '${preview(issue.original)}' → '${preview(suggested(first))}'`,
           vscode.CodeActionKind.QuickFix
         );
         every.edit = new vscode.WorkspaceEdit();

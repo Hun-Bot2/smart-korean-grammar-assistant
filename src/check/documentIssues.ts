@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { getConfig, SeveritySetting } from '../config';
+import { getConfig, ownWords, SeveritySetting } from '../config';
 import { BareunError } from '../core/bareunError';
 import { Issue } from '../core/bareunResponse';
 import { categoryInfo, CategoryGroup } from '../core/categories';
@@ -154,6 +154,7 @@ export function rangeOf(doc: vscode.TextDocument, start: number, end: number): v
 function visibleIssues(doc: vscode.TextDocument, issues: readonly DocIssue[]): DocIssue[] {
   const { ignoreWords, ignoreEnglish } = getConfig(doc.uri);
   const ignored = new Set(ignoreWords.map(stripPunctuation).filter(Boolean));
+  const words = ownWords();
   const text = doc.getText();
   const local: DocIssue[] = [];
   const fromBareun: DocIssue[] = [];
@@ -169,7 +170,7 @@ function visibleIssues(doc: vscode.TextDocument, issues: readonly DocIssue[]): D
       before: /\S*$/.exec(composeHangul(text.slice(Math.max(0, issue.start - MAX_WORD), issue.start)).text)![0],
       after: /^\S*/.exec(composeHangul(text.slice(issue.end, issue.end + MAX_WORD)).text)![0],
     };
-    const suggestions = soundSuggestions(issue, around, ignoreEnglish);
+    const suggestions = soundSuggestions(issue, around, ignoreEnglish, words);
     if (suggestions.length > 0) {
       fromBareun.push({ ...issue, suggestions });
     }
