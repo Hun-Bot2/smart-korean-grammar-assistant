@@ -103,6 +103,19 @@ describe('workflows', () => {
     }
   });
 
+  it('let every file of the extension into the package, and nothing else', () => {
+    const allowed = new RegExp(/grep -vE '([^']+)'/.exec(read('.github/workflows/publish.yml'))![1]);
+    for (const file of sources) {
+      assert.match(file.replace(/^src\/(.*)\.ts$/, 'extension/out/$1.js'), allowed);
+    }
+    for (const file of ['extension/out/core/utf-16.js', 'extension/media/walkthrough/key.md']) {
+      assert.match(file, allowed);
+    }
+    for (const file of ['extension/.env', 'extension/src/config.ts', 'extension/out/config.js.map']) {
+      assert.doesNotMatch(file, allowed);
+    }
+  });
+
   it('publish only from the environment that asks for approval', () => {
     const [build, publish] = read('.github/workflows/publish.yml').split(/^ {2}publish:$/m);
     assert.ok(!build.includes('id-token'));
@@ -130,6 +143,18 @@ describe('package.json', () => {
       assert.strictEqual(settings[key].scope, 'application', key);
     }
     assert.strictEqual(settings['bkga.bareun.apiKey'].ignoreSync, true);
+  });
+
+  it('keeps the words of the user out of projects', () => {
+    const words = Object.keys(settings).filter((key) => /^bkga\.(?:ignoreWords$|customDictionary\.)/.test(key));
+    assert.strictEqual(words.length, 9);
+    words.forEach((key) => assert.strictEqual(settings[key].scope, 'application', key));
+  });
+
+  it('asks before an untrusted project decides what is sent', () => {
+    for (const key of pkg.capabilities.untrustedWorkspaces.restrictedConfigurations) {
+      assert.ok(settings[key] && settings[key].scope !== 'application', key);
+    }
   });
 });
 

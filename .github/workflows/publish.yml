@@ -48,7 +48,7 @@ jobs:
       - name: Only what belongs in it is in it
         run: |
           unzip -Z1 bkga.vsix > files.txt
-          if grep -vE '^(\[Content_Types\]\.xml|extension\.vsixmanifest|extension/(package\.json|readme\.md|changelog\.md|LICENSE\.txt|out/[A-Za-z/]+\.js|media/[A-Za-z0-9_./-]+))$' files.txt; then
+          if grep -vE '^(\[Content_Types\]\.xml|extension\.vsixmanifest|extension/(package\.json|readme\.md|changelog\.md|LICENSE\.txt|out/[A-Za-z0-9_/-]+\.js|media/[A-Za-z0-9_./-]+))$' files.txt; then
             exit 1
           fi
       - name: What there is to approve

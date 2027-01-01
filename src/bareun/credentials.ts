@@ -44,6 +44,19 @@ export class Credentials implements vscode.Disposable {
 
   /** Expects a key that passed parseApiKey(). */
   async setApiKey(key: string): Promise<void> {
+    await this.keep(key);
+    // What is left in the settings is older or malformed, and would be reported at every start.
+    const config = vscode.workspace.getConfiguration('bkga');
+    if (config.inspect(LEGACY_SETTING)?.globalValue !== undefined) {
+      try {
+        await config.update(LEGACY_SETTING, undefined, vscode.ConfigurationTarget.Global);
+      } catch (err) {
+        log.warn(`settings.json에서 API 키를 지우지 못했습니다: ${describeError(err)}`);
+      }
+    }
+  }
+
+  private async keep(key: string): Promise<void> {
     await this.secrets.store(SECRET_ID, key);
     this.cache = key;
   }
@@ -81,7 +94,7 @@ export class Credentials implements vscode.Disposable {
     // key, or one entered from a window still running v1): it replaces the
     // stored one instead of being dropped in favour of a stale secret.
     if (parseApiKey(await this.secrets.get(SECRET_ID)) !== key) {
-      await this.setApiKey(key);
+      await this.keep(key);
     }
     try {
       await config.update(LEGACY_SETTING, undefined, vscode.ConfigurationTarget.Global);

@@ -134,15 +134,15 @@ export function parseCorrectErrorResponse(json: unknown, requestText: string): I
     }
     const origin = isObj(block.origin) ? block.origin : undefined;
     const beginCp = origin ? num(pick(origin, 'beginOffset', 'begin_offset')) ?? 0 : undefined;
-    const lengthCp = origin ? num(origin.length) ?? 0 : undefined;
+    const lengthCp = origin ? num(origin.length) : undefined;
     if (
       beginCp === undefined ||
       lengthCp === undefined ||
       beginCp < 0 ||
-      lengthCp < 0 ||
+      lengthCp <= 0 ||
       beginCp + lengthCp > codePoints
     ) {
-      continue; // out of range: drop, never clamp onto unrelated text
+      continue; // no length or out of range: drop, never clamp onto unrelated text
     }
     const start = toUtf16(beginCp);
     const end = toUtf16(beginCp + lengthCp);
@@ -155,7 +155,11 @@ export function parseCorrectErrorResponse(json: unknown, requestText: string): I
       continue;
     }
 
-    const candidates = [str(block.revised), ...revisions.map((r) => str(r.revised))];
+    const candidates = [str(block.revised), ...revisions.map((r) => str(r.revised))].map((c) =>
+      // VS Code writes every line end as the document has it. A fix that expects
+      // another one would not be recognised afterwards, and be sent again.
+      requestText.includes('\r\n') ? c?.replace(/\r?\n/g, '\r\n') : c
+    );
     const suggestions: string[] = [];
     for (const c of candidates) {
       if (c !== undefined && c !== original && !suggestions.includes(c)) {

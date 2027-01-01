@@ -1,17 +1,19 @@
 import * as vscode from 'vscode';
 import { DocumentIssues } from '../check/documentIssues';
+import { getCustomDictionaryConfig } from '../config';
 import { categoryInfo, GROUP_COLOR_ID } from '../core/categories';
 import { DICT_CATEGORY_LABELS, dictionaryCandidate, stripPunctuation } from '../core/dictionaryWords';
 import { charDiff } from '../core/diff';
 import { escapeMarkdown, htmlText, inlineCode } from '../core/escape';
 import { composeHangul } from '../core/hangul';
 import { CustomDictionaryService } from '../dictionary/service';
-import { preview } from './labels';
+import { preview, suggested } from './labels';
 
 /** The only commands a hover link may run. Document text never becomes a link. */
 const HOVER_COMMANDS = [
   'bkga.applySuggestion',
   'bkga.ignoreWord',
+  'bkga.ignoreSentence',
   'bkga.addWordToCustomDictionary',
   'bkga.removeWordFromCustomDictionary',
   'bkga.showCustomDictionary',
@@ -49,7 +51,7 @@ function renderChange(original: string, suggestion: string): string {
   const to = parts
     .map((p) => (p.op === 'same' ? htmlText(p.text) : p.op === 'ins' ? paint(p.text, 'bkga.insertedBackground') : ''))
     .join('');
-  return `**${from}** &nbsp;→&nbsp; **${to}**`;
+  return `**${from}** &nbsp;→&nbsp; **${suggested(to)}**`;
 }
 
 /**
@@ -84,7 +86,7 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
     issue.suggestions.slice(0, 3).forEach((s, i) => {
       md.appendMarkdown(`${i === 0 ? '' : '또는 '}${renderChange(original, s)}\n\n`);
       links.push(
-        commandLink('check', i === 0 ? '고치기' : `고치기: ${preview(s, 20)}`, 'bkga.applySuggestion', {
+        commandLink('check', i === 0 ? '고치기' : `고치기: ${preview(suggested(s), 20)}`, 'bkga.applySuggestion', {
           uri: document.uri.toString(),
           start: issue.start,
           end: issue.end,
@@ -104,8 +106,11 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
 
     const ignoreWord = stripPunctuation(original);
     if (ignoreWord && !/\s/.test(ignoreWord)) {
-      links.push(commandLink('eye-closed', '무시', 'bkga.ignoreWord', { word: ignoreWord }));
+      links.push(commandLink('eye-closed', '단어 무시', 'bkga.ignoreWord', { word: ignoreWord }));
     }
+    links.push(
+      commandLink('circle-slash', '문장 무시', 'bkga.ignoreSentence', { uri: document.uri.toString(), start: issue.start })
+    );
 
     const candidate = dictionaryCandidate(issue.lemma, issue.pos);
     if (candidate) {
@@ -115,9 +120,23 @@ export class BkgaHoverProvider implements vscode.HoverProvider {
         md.appendMarkdown(
           `$(book) ${inlineCode(dictWord)} 단어는 ${escapeMarkdown(
             registered.map((k) => DICT_CATEGORY_LABELS[k].title).join(', ')
-          )}에 있습니다. 바른AI에 반영되면 표시하지 않습니다.\n\n`
+          )}에 있습니다. ${
+            !getCustomDictionaryConfig().enabled
+              ? '지금은 사용자 사전이 꺼져 있습니다.'
+              : this.dictionary.needsSync()
+                ? '바른AI와 동기화하기 전입니다.'
+                : '바른AI에 반영되면 표시하지 않습니다.'
+          }\n\n`
         );
         links.push(commandLink('book', '사전 보기', 'bkga.showCustomDictionary', {}));
+        for (const dictKey of registered) {
+          links.push(
+            commandLink('trash', `${DICT_CATEGORY_LABELS[dictKey].title}에서 삭제`, 'bkga.removeWordFromCustomDictionary', {
+              word: dictWord,
+              dictKey,
+            })
+          );
+        }
       } else {
         links.push(
           commandLink('book', '사전에 추가', 'bkga.addWordToCustomDictionary', {

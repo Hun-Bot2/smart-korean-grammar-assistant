@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
+  answering,
   bkgaDiagnostics,
   check,
   fixAll,
@@ -149,6 +150,15 @@ describe('the API key', () => {
     await openMarkdown('키를 확인하는 문단이다.');
     await check();
     assert.strictEqual((await requests()).pop().apiKey, 'it-test-key-0002');
+  });
+
+  it('a new key takes the place of a malformed one in the settings', async () => {
+    await messagesDuring(async () => {
+      await setGlobal('bareun.apiKey', 'broken key 0004');
+      await sleep(500);
+      await answering({ input: 'it-test-key-0002' }, () => vscode.commands.executeCommand('bkga.setApiKey'));
+    });
+    assert.strictEqual(settings().inspect('bareun.apiKey')?.globalValue, undefined);
   });
 
   it('a key in the project settings is reported and never used', async () => {

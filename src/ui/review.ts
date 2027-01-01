@@ -5,7 +5,7 @@ import { nonOverlapping } from '../core/textEdits';
 import { flashStatus, notify } from '../notify';
 import { checkNow } from './checkCommand';
 import { applyFixes, clearFixMarks, Fix } from './fixFeedback';
-import { effort } from './labels';
+import { effort, suggested } from './labels';
 
 /**
  * Check the current text (or what is `within`) and fix what is found there in
@@ -31,7 +31,7 @@ export async function checkAndFix(
   const took = cost && effort(cost);
   let fixes: Fix[] = nonOverlapping(
     shown
-      .filter((i) => i.suggestions.length > 0 && (!within || within.contains(i.range)))
+      .filter((i) => i.suggestions.length > 0 && touches(i.range, within))
       .map((i) => ({ ...i, text: i.suggestions[0] }))
   );
   if (fixes.length === 0) {
@@ -55,9 +55,15 @@ export async function checkAndFix(
   }
 }
 
+/** A word at the edge of the selection counts as selected, one that only borders on it does not. */
+function touches(range: vscode.Range, within: vscode.Range | undefined): boolean {
+  const shared = within?.intersection(range);
+  return !within || (shared !== undefined && (!shared.isEmpty || range.isEmpty));
+}
+
 async function pick(fixes: readonly Fix[]): Promise<Fix[]> {
   const items = fixes.map((fix) => ({
-    label: `${fix.original.trim() || '␣'}  →  ${fix.text.trim() || '␣'}`,
+    label: `${fix.original.trim() || '␣'}  →  ${suggested(fix.text).trim() || '␣'}`,
     description: `${fix.range.start.line + 1}행 · ${categoryInfo(fix.category).label}`,
     detail: fix.help?.comment,
     picked: true,

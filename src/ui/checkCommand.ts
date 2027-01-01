@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import { Checker, kindOf } from '../check/checker';
+import { Checker } from '../check/checker';
 import { DocState } from '../check/documentIssues';
+import { kindOf } from '../check/source';
 import { getConfig, updateSetting } from '../config';
 import { BAREUN_URL } from '../constants';
 import { count } from '../core/numbers';
@@ -71,7 +72,7 @@ export async function checkNow(
     case 'disabled':
       notify('warning', '맞춤법 검사가 꺼져 있습니다.', {
         '켜고 검사하기': async () => {
-          await updateSetting('enabled', true);
+          await updateSetting('enabled', true, doc.uri);
           await again();
         },
       });

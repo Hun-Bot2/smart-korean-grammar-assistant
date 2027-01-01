@@ -34,6 +34,9 @@ export function effort({ ms, words, wordsLeft = Infinity }: Cost): string {
   return `${seconds(ms)} · ${count(words)}어절 사용${left}`;
 }
 
+/** A suggestion to read: one that leaves nothing says so. */
+export const suggested = (text: string): string => text || '(삭제)';
+
 /** One line, short enough for a menu entry. */
 export function preview(text: string, max = 30): string {
   const flat = text.replace(/\s*\r?\n\s*/g, ' ');

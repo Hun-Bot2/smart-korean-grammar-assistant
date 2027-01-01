@@ -5,7 +5,7 @@ import { escapeMarkdown } from '../core/escape';
 import { editedSpans } from '../core/followEdits';
 import { OffsetEdit } from '../core/textEdits';
 import { flashStatus, notify } from '../notify';
-import { groupSummary, preview } from './labels';
+import { groupSummary, preview, suggested } from './labels';
 
 /**
  * What happens right after 전체 고치기, so the user sees the result instead of
@@ -79,7 +79,7 @@ function fixMarkHover(fix: Fix): vscode.MarkdownString {
   const plain = (s: string) => escapeMarkdown(preview(s, Infinity));
   const md = new vscode.MarkdownString(undefined, true);
   md.appendMarkdown(`$(check) **BKGA가 고침** · ${escapeMarkdown(info.label)}\n\n`);
-  md.appendMarkdown(`~~${plain(fix.original)}~~ → **${plain(fix.text)}**\n\n`);
+  md.appendMarkdown(`~~${plain(fix.original)}~~ → **${plain(suggested(fix.text))}**\n\n`);
   md.appendMarkdown(plain(fix.help?.comment || info.what));
   return md;
 }
@@ -166,9 +166,11 @@ export async function applyFixes(doc: vscode.TextDocument, fixes: readonly Fix[]
       ),
     되돌리기: async () => {
       // Undo only our edit: if the user has typed since, leave it to Cmd/Ctrl+Z.
-      const target = vscode.window.visibleTextEditors.find((e) => e.document === doc);
-      if (target && doc.version === fixedVersion) {
-        await vscode.window.showTextDocument(doc, target.viewColumn);
+      if (doc.isClosed) {
+        flashStatus('BKGA: 문서를 닫아서 되돌리지 못했습니다.');
+      } else if (doc.version === fixedVersion) {
+        const target = vscode.window.visibleTextEditors.find((e) => e.document === doc);
+        await vscode.window.showTextDocument(doc, target?.viewColumn);
         await vscode.commands.executeCommand('undo');
       } else {
         flashStatus('BKGA: 고친 뒤에 편집한 내용이 있습니다. Cmd/Ctrl+Z로 되돌려 주세요.');

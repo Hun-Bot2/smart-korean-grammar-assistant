@@ -11,6 +11,8 @@ import {
   DictionarySync,
   DOMAIN_NAME_PATTERN,
   afterSync,
+  dictionaryContent,
+  needsSync,
   unsettledTraces,
   validateDictWord,
   wordTraces,
@@ -33,14 +35,28 @@ export interface DictionaryInUse {
 const LAST_SYNC = 'bkga.lastDictionarySync';
 
 /**
- * The words live in settings; Bareun gets a copy under the dictionary's name.
- * Bareun has no way to add one word: every sync replaces the whole dictionary.
+ * The words live in settings. Bareun gets a copy under the dictionary's name, but
+ * only when the user asks for a sync: it has no way to add one word, so every
+ * sync sends and replaces the whole dictionary.
  */
 export class CustomDictionaryService {
+  private readonly synced = new vscode.EventEmitter<void>();
+  readonly onDidSync = this.synced.event;
+
   constructor(
     private readonly credentials: Credentials,
     private readonly memory: vscode.Memento
   ) {}
+
+  dispose(): void {
+    this.synced.dispose();
+  }
+
+  /** Whether there are words here, or gone from here, that Bareun does not know of. */
+  needsSync(): boolean {
+    const { domainName, sets } = getCustomDictionaryConfig();
+    return needsSync(this.memory.get<DictionarySync>(LAST_SYNC), domainName, sets);
+  }
 
   /** Undefined if the dictionary is off. */
   inUse(): DictionaryInUse | undefined {
@@ -49,13 +65,23 @@ export class CustomDictionaryService {
       return undefined;
     }
     const last = this.memory.get<DictionarySync>(LAST_SYNC);
-    if (last?.name === domainName) {
+    if (last?.name === domainName && !last.assumed) {
       return { name: domainName, traces: last.traces, synced: true, unsettled: unsettledTraces(last, Date.now()) };
     }
-    // Synced by an earlier version, or from another computer. The words in the
-    // settings are the best guess; without any, it may concern every text.
-    const traces = wordTraces(sets);
-    return { name: domainName, traces: traces.length > 0 ? traces : [''], synced: false, unsettled: [] };
+    const traces = last?.name === domainName ? last.traces : guessedTraces(sets);
+    return { name: domainName, traces, synced: false, unsettled: [] };
+  }
+
+  /**
+   * Before a change made here: what Bareun has does not change with it, so no
+   * answer does. Without a sync from here to go by, the guess has to be kept.
+   */
+  private async keepGuess(): Promise<void> {
+    const { enabled, domainName: name, sets } = getCustomDictionaryConfig();
+    if (enabled && DOMAIN_NAME_PATTERN.test(name) && this.memory.get<DictionarySync>(LAST_SYNC)?.name !== name) {
+      const guess: DictionarySync = { name, assumed: true, traces: guessedTraces(sets), at: 0, changed: [] };
+      await this.memory.update(LAST_SYNC, guess);
+    }
   }
 
   /** The dictionaries that already hold the word. */
@@ -64,7 +90,7 @@ export class CustomDictionaryService {
     return DICT_KEYS.filter((k) => sets[k].includes(word.trim()));
   }
 
-  /** `word` must have passed validateDictWord(). */
+  /** Adds the word here and turns the dictionary on. `word` must have passed validateDictWord(). */
   async addEntry(word: string, dictKey: DictKey): Promise<boolean> {
     const entries = getCustomDictionaryConfig().sets[dictKey];
     if (entries.includes(word)) {
@@ -73,21 +99,28 @@ export class CustomDictionaryService {
       });
       return false;
     }
+    await this.keepGuess();
     await updateSetting(`customDictionary.${dictKey}`, [...entries, word]);
+    if (!getCustomDictionaryConfig().enabled) {
+      await updateSetting('customDictionary.enabled', true);
+    }
     return true;
   }
 
-  async removeEntry(word: string, dictKey: DictKey): Promise<boolean> {
+  /** False if none of the words is in there. */
+  async removeEntries(words: readonly string[], dictKey: DictKey): Promise<boolean> {
     const entries = getCustomDictionaryConfig().sets[dictKey];
-    if (!entries.includes(word)) {
+    const left = entries.filter((e) => !words.includes(e));
+    if (left.length === entries.length) {
       return false;
     }
-    await updateSetting(`customDictionary.${dictKey}`, entries.filter((e) => e !== word));
+    await this.keepGuess();
+    await updateSetting(`customDictionary.${dictKey}`, left);
     return true;
   }
 
-  /** Ask once to turn the dictionary on and name it, so first use is not a dead end. */
-  async ensureReady(): Promise<boolean> {
+  /** Ask for the name Bareun keeps the dictionary under, and turn it on. */
+  private async ensureReady(): Promise<boolean> {
     const cfg = getCustomDictionaryConfig();
     if (cfg.enabled && DOMAIN_NAME_PATTERN.test(cfg.domainName)) {
       return true;
@@ -108,20 +141,18 @@ export class CustomDictionaryService {
     return true;
   }
 
-  /** `quiet`: part of adding or removing a word, so only problems are reported. */
-  async sync(options: { quiet?: boolean } = {}): Promise<boolean> {
+  /** Sends the whole dictionary. Only for when the user asked for it. */
+  async sync(): Promise<boolean> {
+    if (!getCustomDictionaryConfig().enabled) {
+      notify('warning', '사용자 사전이 꺼져 있습니다.', {
+        '켜고 동기화하기': async () => (await this.ensureReady()) && this.sync(),
+      });
+      return false;
+    }
+    if (!(await this.ensureReady())) {
+      return false;
+    }
     const cfg = getCustomDictionaryConfig();
-    const prepare = async () => (await this.ensureReady()) && this.sync(options);
-    if (!cfg.enabled) {
-      if (!options.quiet) {
-        notify('warning', '사용자 사전이 꺼져 있습니다.', { '켜고 동기화하기': prepare });
-      }
-      return false;
-    }
-    if (!DOMAIN_NAME_PATTERN.test(cfg.domainName)) {
-      notify('warning', '사용자 사전의 이름이 없거나 올바르지 않습니다.', { '이름 정하기': prepare });
-      return false;
-    }
     const endpoint = validateEndpoint(cfg.endpoint, DEFAULT_BAREUN_CUSTOM_DICTIONARY_ENDPOINT);
     if (!endpoint.ok) {
       notify('warning', endpoint.reason, {
@@ -135,13 +166,13 @@ export class CustomDictionaryService {
       notify('warning', '사용자 사전을 동기화하려면 API 키가 필요합니다.', {
         'API 키 입력하고 동기화하기': async () => {
           if (await vscode.commands.executeCommand('bkga.setApiKey')) {
-            await this.sync(options);
+            await this.sync();
           }
         },
       });
       return false;
     }
-    if (!options.quiet && DICT_KEYS.every((k) => cfg.sets[k].length === 0) && !(await confirmEmptying(cfg.domainName))) {
+    if (DICT_KEYS.every((k) => cfg.sets[k].length === 0) && !(await confirmEmptying(cfg.domainName))) {
       return false;
     }
 
@@ -154,14 +185,15 @@ export class CustomDictionaryService {
     } catch (err) {
       log.warn(`사용자 사전을 동기화하지 못했습니다: ${describeError(err)}`);
       const why = err instanceof BareunError ? ` ${err.message}` : '';
-      notify('warning', `사용자 사전을 동기화하지 못했습니다.${why}`, { '다시 동기화': () => this.sync(options) });
+      notify('warning', `사용자 사전을 동기화하지 못했습니다.${why}`, { '다시 동기화': () => this.sync() });
       return false;
     }
     const last = this.memory.get<DictionarySync>(LAST_SYNC);
-    await this.memory.update(LAST_SYNC, afterSync(last, cfg.domainName, wordTraces(cfg.sets), Date.now()));
-    if (options.quiet) {
-      return true;
-    }
+    await this.memory.update(LAST_SYNC, {
+      ...afterSync(last, cfg.domainName, wordTraces(cfg.sets), Date.now()),
+      content: dictionaryContent(cfg.sets),
+    });
+    this.synced.fire();
     // Only words typed into the settings by hand can be such.
     const leftOut = DICT_KEYS.flatMap((k) => cfg.sets[k]).filter((word) => !validateDictWord(word).ok).length;
     if (leftOut > 0) {
@@ -173,6 +205,15 @@ export class CustomDictionaryService {
     }
     return true;
   }
+}
+
+/**
+ * For a dictionary synced by an earlier version, or from another computer. The
+ * words in the settings are the best guess; without any, it may concern every text.
+ */
+function guessedTraces(sets: CustomDictionaryConfig['sets']): readonly string[] {
+  const traces = wordTraces(sets);
+  return traces.length > 0 ? traces : [''];
 }
 
 /** Without words here (a new computer, say), a sync would wipe the dictionary on the server. */

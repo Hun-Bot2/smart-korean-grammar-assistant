@@ -21,7 +21,7 @@ BKGA는 Markdown, MDX, 텍스트 문서의 한국어를 바른AI API로 검사�
 |---|---|
 | `src/core/` | VS Code를 쓰지 않는 순수 함수. 새 로직은 여기에 두고 `tests/unit/`에 테스트를 추가합니다 |
 | `src/bareun/` | 바른AI 통신, API 키 보관 |
-| `src/check/` | 검사 실행, 전송, 문서별 결과, 결과 저장소 |
+| `src/check/` | 검사 실행, 전송, 문서별 결과, 결과 저장소, 무시한 문장 |
 | `src/dictionary/` | 사용자 사전 |
 | `src/ui/` | 알림, 밑줄, 호버, 빠른 수정, 상태 표시줄 |
 | `src/commands.ts` | 모든 명령. `package.json`의 `contributes.commands`와 같아야 합니다 |

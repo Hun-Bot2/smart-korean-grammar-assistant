@@ -5,36 +5,28 @@ import { DEFAULT_BAREUN_REVISION_ENDPOINT, MAX_UNIT_CHARS } from '../constants';
 import { BareunError, describeError } from '../core/bareunError';
 import { Issue } from '../core/bareunResponse';
 import { tracesIn } from '../core/dictionaryWords';
-import { DocumentKind, documentKind } from '../core/documentKind';
 import { validateEndpoint } from '../core/endpoint';
 import { editedSpans, spanAfterEdits } from '../core/followEdits';
-import { composeHangul } from '../core/hangul';
 import { findKeyboardSlips } from '../core/keyboardSlips';
-import { countSentences, Segmentation, segmentMarkdown, splitIntoUnits } from '../core/markdown';
+import { countSentences, splitIntoUnits } from '../core/markdown';
 import { count, seconds } from '../core/numbers';
-import { OffsetMapper } from '../core/offsets';
 import { findParticleSlips } from '../core/particles';
 import { Plan } from '../core/plan';
 import { maskText } from '../core/sensitive';
-import { intersectsAny, mergeSpans, Span } from '../core/spans';
+import { intersectsAny, mergeSpans, Span, subtract } from '../core/spans';
 import { applyEdits, OffsetEdit } from '../core/textEdits';
 import { CustomDictionaryService, DictionaryInUse } from '../dictionary/service';
 import { log } from '../logger';
 import { DocIssue, DocState, DocumentIssues, rangeOf } from './documentIssues';
+import { IgnoredSentences } from './ignoredSentences';
 import { ResultStore } from './resultStore';
 import { Sender } from './sender';
+import { kindOf, read, Source } from './source';
 
 /** How a check ended: `stopped` by the user, or some sentences were `edited` meanwhile. */
 export interface CheckResult {
   end: 'done' | 'stopped' | 'edited';
   state: DocState;
-}
-
-/** A document as it is read: with its Hangul composed, and the way back to its own offsets. */
-interface Source {
-  text: string;
-  toOriginal: OffsetMapper;
-  seg: Segmentation;
 }
 
 /** A sentence, or a few short ones, sent and remembered as one. The span is that in the document. */
@@ -73,18 +65,6 @@ interface Run {
 const HANGUL = /[ㄱ-ㅎㅏ-ㅣ가-힣]/;
 const REDRAW_EVERY_MS = 150;
 
-/** How to read a document, or undefined if BKGA does not check such documents. */
-export function kindOf(doc: vscode.TextDocument): DocumentKind | undefined {
-  switch (doc.uri.scheme) {
-    case 'file':
-      return documentKind(doc.languageId, doc.uri.path);
-    case 'untitled':
-      return documentKind(doc.languageId, undefined);
-    default:
-      return undefined;
-  }
-}
-
 /**
  * Checks a document when a command asks for it. Only pieces without a stored
  * result are sent, masked, in small requests side by side.
@@ -99,7 +79,8 @@ export class Checker implements vscode.Disposable {
     private readonly credentials: Credentials,
     private readonly results: ResultStore,
     private readonly documents: DocumentIssues,
-    private readonly dictionary: CustomDictionaryService
+    private readonly dictionary: CustomDictionaryService,
+    private readonly ignored: IgnoredSentences
   ) {}
 
   dispose(): void {
@@ -116,6 +97,15 @@ export class Checker implements vscode.Disposable {
     void this.stop(key);
     this.lastCheck.delete(key);
     this.documents.remove(uri);
+  }
+
+  /** Stops the checks of documents for which BKGA was turned off. */
+  stopDisabled(): void {
+    for (const doc of vscode.workspace.textDocuments) {
+      if (!getConfig(doc.uri).enabled) {
+        this.runs.get(doc.uri.toString())?.controller.abort();
+      }
+    }
   }
 
   /**
@@ -170,10 +160,26 @@ export class Checker implements vscode.Disposable {
     });
   }
 
+  /**
+   * What is to be looked up, and sent if nothing is known. An ignored sentence is
+   * not in it, unless Bareun has already had it together with a short neighbour:
+   * that answer still holds for the neighbour.
+   */
+  private piecesOf(source: Source, memory: Memory, config: BkgaConfig): Piece[] {
+    const pieces = piecesOf(source, config);
+    const ignored = this.ignored.among(source).map(({ at }) => at);
+    return pieces.flatMap((piece) => {
+      const span = { start: piece.at, end: piece.at + piece.text.length };
+      return !intersectsAny(span.start, span.end, ignored) || memory.get(piece.text)
+        ? [piece]
+        : piecesOf({ ...source, seg: { ...source.seg, blocks: subtract(span, ignored) } }, config);
+    });
+  }
+
   /** Everything known about the text as it is now. Nothing is sent. */
   private lookUp(doc: vscode.TextDocument, memory: Memory, config: BkgaConfig): Look {
     const source = read(doc);
-    const pieces = piecesOf(source, config);
+    const pieces = this.piecesOf(source, memory, config);
     const found = localIssues(doc, source);
     const missing = new Map<string, Piece[]>();
     for (const piece of pieces) {
@@ -214,6 +220,9 @@ export class Checker implements vscode.Disposable {
       await this.stop(key);
     }
 
+    if (doc.isClosed) {
+      return undefined; // while the key was looked up: nobody is waiting
+    }
     // From here until the run is registered nothing is awaited: every offset
     // belongs to this version, and two checks cannot send the same text.
     const dictionary = this.dictionary.inUse();
@@ -280,6 +289,9 @@ export class Checker implements vscode.Disposable {
     if (run.overtaken) {
       return undefined;
     }
+    if (!getConfig(doc.uri).enabled) {
+      return { ...done({ status: 'disabled' }), end: 'stopped' };
+    }
 
     // Edited meanwhile: every sentence that is still as it was has its answer.
     const now = doc.version === version ? undefined : this.lookUp(doc, memory, config);
@@ -316,7 +328,7 @@ export class Checker implements vscode.Disposable {
       ...last.open.map((span) => spanAfterEdits(span, fixes)),
     ]);
     const left = state.issues.filter((i) => !i.local);
-    for (const piece of piecesOf(read(doc), getConfig(doc.uri))) {
+    for (const piece of this.piecesOf(read(doc), last.memory, getConfig(doc.uri))) {
       const inside = left.filter((i) => i.start <= piece.end && i.end >= piece.start);
       if (
         intersectsAny(piece.start, piece.end, unseen) ||
@@ -336,11 +348,6 @@ export class Checker implements vscode.Disposable {
       );
     }
   }
-}
-
-function read(doc: vscode.TextDocument): Source {
-  const composed = composeHangul(doc.getText());
-  return { ...composed, seg: segmentMarkdown(composed.text, kindOf(doc)) };
 }
 
 /** What is worth sending. Text without any Hangul is not, unless English is to be checked too. */

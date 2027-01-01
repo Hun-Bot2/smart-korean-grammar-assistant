@@ -39,10 +39,6 @@ describe('documentKind', () => {
     const clauses = [...text.matchAll(/editorLangId (=~|==) ([^"&]+)/g)].map((m) => m[2].trim());
     assert.ok(clauses.length > 5);
     assert.deepStrictEqual([...new Set(clauses)], [`/^(${LANGUAGES.join('|')})$/`]);
-    // Not for every plain text file: there a command starts BKGA.
-    assert.deepStrictEqual(
-      activationEvents,
-      LANGUAGES.filter((l) => l !== 'plaintext').map((l) => `onLanguage:${l}`)
-    );
+    assert.deepStrictEqual(activationEvents, LANGUAGES.map((l) => `onLanguage:${l}`));
   });
 });

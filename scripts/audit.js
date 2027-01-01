@@ -28,7 +28,7 @@ function judge(report, lock, accepted = ACCEPTED) {
     for (const { name, severity, title, url } of via.filter((v) => typeof v !== 'string')) {
       const id = url.split('/').pop();
       const usedBy = dependents(lock, name);
-      const known = accepted.find((a) => a.id === id && usedBy.every((p) => a.usedBy.includes(p)));
+      const known = accepted.find((a) => a.id === id && usedBy.length > 0 && usedBy.every((p) => a.usedBy.includes(p)));
       const kind = MINOR.includes(severity) ? 'minor' : known ? 'accepted' : 'serious';
       result[kind].push({ id, name, severity, title, url, usedBy, reason: known?.reason });
     }

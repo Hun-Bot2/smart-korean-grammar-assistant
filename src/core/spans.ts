@@ -18,6 +18,18 @@ export function mergeSpans(spans: readonly Span[]): Span[] {
   return out;
 }
 
+/** What is left of `span` without `merged`. */
+export function subtract(span: Span, merged: readonly Span[]): Span[] {
+  const left: Span[] = [];
+  let from = span.start;
+  for (let i = firstEndingAfter(span.start, merged); i < merged.length && merged[i].start < span.end; i++) {
+    left.push({ start: from, end: merged[i].start });
+    from = merged[i].end;
+  }
+  left.push({ start: from, end: span.end });
+  return left.filter((s) => s.end > s.start);
+}
+
 /** Index of the first of `merged` that ends after `offset` (merged.length if none does). */
 export function firstEndingAfter(offset: number, merged: readonly Span[]): number {
   let lo = 0;

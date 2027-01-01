@@ -36,16 +36,21 @@ const indentOf = (text: string): number => width(/^[ \t]*/.exec(text)![0]);
 function readComments(text: string): { openAt: number; blank: boolean } {
   let rest = '';
   let pos = 0;
+  const code = text.includes('<!--') ? codeSpans(text) : [];
   for (;;) {
     const at = text.indexOf('<!--', pos);
     if (at === -1) {
       return { openAt: -1, blank: !(rest + text.slice(pos)).trim() };
     }
+    if (intersectsAny(at, at + 4, code)) {
+      rest += text.slice(pos, at + 4);
+      pos = at + 4;
+      continue;
+    }
     rest += text.slice(pos, at);
     const close = text.indexOf('-->', at + 4);
     if (close === -1) {
-      const inBackticks = text.slice(0, at).split('`').length % 2 === 0;
-      return inBackticks ? { openAt: -1, blank: false } : { openAt: at, blank: !rest.trim() };
+      return { openAt: at, blank: !rest.trim() };
     }
     pos = close + 3;
   }
@@ -313,6 +318,13 @@ const SENTENCE_GAP = /\s(?<=(?:[?!。…]|(?<=[가-힣])~|(?<!\d|(?<![A-Za-z])[A
 /** Sentences in the masked text of a piece: short ones travel together. */
 export function countSentences(text: string): number {
   return (text.match(SENTENCE_GAP)?.length ?? 0) + 1;
+}
+
+/** Every sentence of the prose, a short one as well. */
+export function sentenceSpans(text: string, seg: Segmentation): Span[] {
+  return seg.blocks
+    .flatMap((block) => proseRuns(text, block, seg.hidden))
+    .flatMap((run) => splitAt(text, run, SENTENCE_GAP, seg.hidden));
 }
 
 /**

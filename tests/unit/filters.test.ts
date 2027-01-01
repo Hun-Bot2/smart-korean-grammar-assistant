@@ -2,10 +2,10 @@ import * as assert from 'assert';
 import { soundSuggestions } from '../../src/core/filters';
 
 /** `text` with the flagged part in ⟦⟧, as in "변수를 ⟦recursive한⟧ 방식으로". */
-function shown(text: string, suggestion: string, category = 'SPACING', ignoreEnglish = true): string[] {
+function shown(text: string, suggestion: string, category = 'SPACING', ignoreEnglish = true, words: string[] = []): string[] {
   const [, before, original, after] = /^(.*)⟦(.*)⟧(.*)$/.exec(text)!;
   const around = { before: /\S*$/.exec(before)![0], after: /^\S*/.exec(after)![0] };
-  return soundSuggestions({ original, suggestions: [suggestion], category }, around, ignoreEnglish);
+  return soundSuggestions({ original, suggestions: [suggestion], category }, around, ignoreEnglish, words);
 }
 
 describe('which corrections are shown', () => {
@@ -55,6 +55,23 @@ describe('which corrections are shown', () => {
     assert.deepStrictEqual(shown('이러면 ⟦안되요⟧.', '안 돼요'), ['안 돼요']);
     assert.deepStrictEqual(shown('⟦할수⟧ 있다', '할 수'), ['할 수']);
     assert.deepStrictEqual(shown('⟦되요⟧', '돼요', 'GRAMMER'), ['돼요']);
+  });
+
+  describe('with words of the user', () => {
+    const withWords = (text: string, suggestion: string, ...words: string[]) => shown(text, suggestion, 'TYPO', true, words);
+
+    it('hides one for the word itself, or that changes or splits it', () => {
+      assert.deepStrictEqual(withWords('⟦글다듬이로⟧ 쓴다', '글다듬기로', '글다듬이'), []);
+      assert.deepStrictEqual(withWords('⟦글다듬이⟧로 쓴다', '글 다듬이', '글다듬이'), []);
+      assert.deepStrictEqual(withWords('⟦“바른”⟧ 쓴다', '올바른', '바른'), []);
+      assert.deepStrictEqual(withWords('⟦바른으로⟧ 쓴다', '올바른으로', '바른'), []);
+    });
+
+    it('shows one for what stands around it', () => {
+      assert.deepStrictEqual(withWords('⟦글다듬이을⟧ 쓴다', '글다듬이를', '글다듬이'), ['글다듬이를']);
+      assert.deepStrictEqual(withWords('⟦새글다듬이⟧', '새 글다듬이', '글다듬이'), ['새 글다듬이']);
+      assert.deepStrictEqual(withWords('이러면 ⟦안되요⟧.', '안 돼요', '글다듬이', '카톡하다'), ['안 돼요']);
+    });
   });
 
   it('shows two suggestions that end up alike once', () => {

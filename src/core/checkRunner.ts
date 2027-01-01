@@ -35,26 +35,29 @@ const MAX_FAILURES_IN_ROW = PARALLEL_REQUESTS;
 
 /**
  * Send texts to Bareun in small requests side by side.
- * - A request that times out, gets a 5xx or is cut off within its first text is
- *   retried as two halves; a single text that still fails is reported as
- *   unanswered.
+ * - A request that times out, gets a 5xx or is not read at all is retried as two
+ *   halves; a single text that still fails is reported as unanswered.
  * - A request that gets a 429 is sent again, at the pace that leads to.
  * - Texts Bareun cut off are sent again in smaller requests. They are never
  *   taken for answered: they would be remembered as free of mistakes.
+ * - A text too long for Bareun is reported as unanswered and not sent again: it
+ *   would be billed again and cut again.
  * - Whatever was answered before a failure or a stop counts.
  */
 export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
   const { texts, signal, pace } = run;
   const chars = countChars(texts);
-  const waiting = [...texts.keys()];
+  let waiting = [...texts.keys()];
   /** Halves of requests the server choked on: they leave as they are. */
-  const halves: number[][] = [];
+  let halves: number[][] = [];
   const unanswered = new Set(waiting);
   const flying = new Set<Promise<void>>();
   let requests = 0;
   let failuresInRow = 0;
   /** As much as Bareun has read of a request that it cut. */
   let mostRead = Infinity;
+  /** A longer text does not fit even alone: Bareun stopped in the middle of one. */
+  let longest = Infinity;
   let failure: { error: unknown } | undefined;
 
   /** The next texts to travel together: at least one, however long it is. */
@@ -75,7 +78,7 @@ export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
       const { issues, readTo } = await run.send(batch.content);
       pace.answered(leftAt, batch.content.length);
       const cutOff = indexes.filter((_, n) => batch.parts[n].end > readTo);
-      if (cutOff.length === indexes.length) {
+      if (readTo <= 0) {
         throw new BareunError('바른AI가 글을 끝까지 검사하지 않았습니다.', 'truncated');
       }
       failuresInRow = 0;
@@ -88,7 +91,12 @@ export async function runCheck(run: CheckRun): Promise<CheckOutcome> {
       run.onProgress(texts.length - unanswered.size, texts.length);
       if (cutOff.length > 0) {
         mostRead = Math.min(mostRead, readTo);
-        waiting.unshift(...cutOff);
+        if (batch.parts.some((part) => part.start < readTo && readTo < part.end)) {
+          longest = Math.min(longest, readTo);
+        }
+        const fits = (index: number) => texts[index].length <= longest;
+        waiting = [...cutOff, ...waiting].filter(fits);
+        halves = halves.map((half) => half.filter(fits)).filter((half) => half.length > 0);
       }
     } catch (error) {
       if (error instanceof BareunError && error.kind === 'timeout') {
